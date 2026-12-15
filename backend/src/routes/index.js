@@ -4,6 +4,7 @@ import authRoutes from './authRoutes.js';
 import cartRoutes from './cartRoutes.js';
 import categoryRoutes from './categoryRoutes.js';
 import orderRoutes from './orderRoutes.js';
+import paymentRoutes from './paymentRoutes.js';
 import productRoutes from './productRoutes.js';
 import userRoutes from './userRoutes.js';
 
@@ -13,6 +14,7 @@ router.use('/api/auth', authRoutes);
 router.use('/api/cart', cartRoutes);
 router.use('/api/categories', categoryRoutes);
 router.use('/api/orders', orderRoutes);
+router.use('/api/payments', paymentRoutes);
 router.use('/api/products', productRoutes);
 router.use('/api/users', userRoutes);
 

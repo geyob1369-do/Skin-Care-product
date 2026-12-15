@@ -1,5 +1,21 @@
 // eslint-disable-next-line no-unused-vars
 export function errorHandler(err, req, res, next) {
+  // File upload errors from multer (for example an oversized receipt).
+  if (err?.name === 'MulterError') {
+    const status = err.code === 'LIMIT_FILE_SIZE' ? 413 : 400;
+    let message = 'Invalid file upload.';
+    if (err.code === 'LIMIT_FILE_SIZE') {
+      message = 'Receipt file is too large. Maximum size is 5 MB.';
+    } else if (err.code === 'LIMIT_UNEXPECTED_FILE') {
+      message = 'Unexpected file field. Use the "receipt" field.';
+    } else if (err.code === 'LIMIT_FILE_COUNT') {
+      message = 'Only one receipt file is allowed.';
+    }
+    return res.status(status).json({
+      error: { status, message },
+    });
+  }
+
   if (err?.type === 'entity.parse.failed') {
     return res.status(400).json({
       error: {

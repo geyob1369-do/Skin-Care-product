@@ -7,7 +7,20 @@ export function createApp() {
   const app = express();
 
   app.disable('x-powered-by');
-  app.use(express.json());
+  // Capture the exact raw body for provider webhooks so signatures can be
+  // checked against unmodified bytes before any event data is trusted.
+  app.use(
+    express.json({
+      verify: (req, res, buf) => {
+        if (
+          typeof req.originalUrl === 'string' &&
+          req.originalUrl.startsWith('/api/payments/webhooks/')
+        ) {
+          req.rawBody = Buffer.from(buf);
+        }
+      },
+    })
+  );
   app.use(express.urlencoded({ extended: true }));
 
   app.use(routes);
