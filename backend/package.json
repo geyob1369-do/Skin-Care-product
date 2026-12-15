@@ -9,7 +9,8 @@
     "start": "node src/server.js",
     "dev": "nodemon src/server.js",
     "db:test": "node src/scripts/testDatabase.js",
-    "db:migrate": "node src/scripts/runMigrations.js"
+    "db:migrate": "node src/scripts/runMigrations.js",
+    "db:seed": "node src/scripts/seedDatabase.js"
   },
   "engines": {
     "node": ">=18"
