@@ -69,3 +69,71 @@ export function validatePassword(value) {
   }
   return value;
 }
+
+export const MAX_INT32 = 2147483647;
+
+// Validate an integer field in a JSON body.
+export function requireInteger(value, fieldName, { min = 1, max = MAX_INT32 } = {}) {
+  if (!Number.isInteger(value)) {
+    throw createHttpError(400, `${fieldName} must be an integer.`);
+  }
+  if (value < min || value > max) {
+    throw createHttpError(400, `${fieldName} must be between ${min} and ${max}.`);
+  }
+  return value;
+}
+
+// Validate a positive numeric id from a route parameter or query value.
+export function parseId(value, label) {
+  if (typeof value !== 'string' || !/^\d+$/.test(value)) {
+    throw createHttpError(400, `Invalid ${label}.`);
+  }
+  const parsed = Number(value);
+  if (!Number.isSafeInteger(parsed) || parsed < 1 || parsed > MAX_INT32) {
+    throw createHttpError(400, `Invalid ${label}.`);
+  }
+  return parsed;
+}
+
+export function singleQueryValue(value, name) {
+  if (value === undefined) {
+    return undefined;
+  }
+  if (typeof value !== 'string') {
+    throw createHttpError(400, `Query parameter "${name}" must be a single value.`);
+  }
+  return value;
+}
+
+export function parseIntegerQuery(value, name, { fallback, min, max }) {
+  const raw = singleQueryValue(value, name);
+  if (raw === undefined || raw.trim() === '') {
+    return fallback;
+  }
+  if (!/^\d+$/.test(raw.trim())) {
+    throw createHttpError(400, `Query parameter "${name}" must be an integer.`);
+  }
+  const parsed = Number(raw.trim());
+  if (parsed < min || parsed > max) {
+    throw createHttpError(
+      400,
+      `Query parameter "${name}" must be between ${min} and ${max}.`
+    );
+  }
+  return parsed;
+}
+
+// Required trimmed text with a length range.
+export function normalizeRequiredText(value, fieldName, { min = 1, max = 150 } = {}) {
+  if (typeof value !== 'string') {
+    throw createHttpError(400, `${fieldName} is required.`);
+  }
+  const trimmed = value.trim();
+  if (trimmed.length < min || trimmed.length > max) {
+    throw createHttpError(
+      400,
+      `${fieldName} must be between ${min} and ${max} characters.`
+    );
+  }
+  return trimmed;
+}

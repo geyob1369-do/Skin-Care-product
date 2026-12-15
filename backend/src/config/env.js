@@ -20,6 +20,16 @@ function parseJwtSecret(value) {
   return secret;
 }
 
+// Delivery fee in ETB. Configurable with DELIVERY_FEE.
+// The default is 100.00 ETB when DELIVERY_FEE is not set.
+function parseDeliveryFee(value) {
+  const raw = (value ?? '100').trim();
+  if (!/^\d+(\.\d{1,2})?$/.test(raw)) {
+    throw new Error('DELIVERY_FEE must be a non-negative amount with at most 2 decimal places.');
+  }
+  return raw;
+}
+
 export const config = Object.freeze({
   port: parsePort(process.env.PORT, 5000, 'PORT'),
   db: Object.freeze({
@@ -33,4 +43,5 @@ export const config = Object.freeze({
     secret: parseJwtSecret(process.env.JWT_SECRET),
     expiresIn: process.env.JWT_EXPIRES_IN?.trim() || '1d',
   }),
+  deliveryFee: parseDeliveryFee(process.env.DELIVERY_FEE),
 });

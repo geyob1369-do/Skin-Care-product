@@ -1,14 +1,18 @@
 import { Router } from 'express';
 import { testDatabaseConnection } from '../config/database.js';
 import authRoutes from './authRoutes.js';
+import cartRoutes from './cartRoutes.js';
 import categoryRoutes from './categoryRoutes.js';
+import orderRoutes from './orderRoutes.js';
 import productRoutes from './productRoutes.js';
 import userRoutes from './userRoutes.js';
 
 const router = Router();
 
 router.use('/api/auth', authRoutes);
+router.use('/api/cart', cartRoutes);
 router.use('/api/categories', categoryRoutes);
+router.use('/api/orders', orderRoutes);
 router.use('/api/products', productRoutes);
 router.use('/api/users', userRoutes);
 
