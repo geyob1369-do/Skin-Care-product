@@ -1,4 +1,4 @@
-# Local Skincare Android foundation
+# Luma Skin Care Android foundation
 
 This project uses a single Android application module. The current client scope includes the Compose shell, five root destinations, a local product catalog, product details, and an app-scoped cart.
 

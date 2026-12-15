@@ -158,12 +158,12 @@ fun BrandWordmark() {
         }
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
-                text = "LOCAL",
+                text = "LUMA",
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onBackground,
             )
             Text(
-                text = "SKINCARE · ETHIOPIA",
+                text = "SKIN CARE · ETHIOPIA",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

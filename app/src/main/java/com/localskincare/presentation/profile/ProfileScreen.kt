@@ -126,7 +126,7 @@ fun ProfileScreen(
                         onClick = {
                             coroutineScope.launch {
                                 snackbarHostState.showSnackbar(
-                                    "Local Skincare · Ethiopia · Version 1.0",
+                                    "Luma Skin Care · Ethiopia · Version 1.0",
                                 )
                             }
                         },

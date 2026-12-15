@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Local Skincare"
+rootProject.name = "Luma Skin Care"
 include(":app")

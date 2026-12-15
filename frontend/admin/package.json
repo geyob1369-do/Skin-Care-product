@@ -1,8 +1,8 @@
 {
-  "name": "luma-botanics-admin",
+  "name": "luma-skin-care-admin",
   "version": "1.0.0",
   "private": true,
-  "description": "Web admin dashboard for Luma Botanics (Local Skincare Ethiopia).",
+  "description": "Web admin dashboard for Luma Skin Care (Local Skincare Ethiopia).",
   "type": "module",
   "scripts": {
     "start": "node dev-server.js"

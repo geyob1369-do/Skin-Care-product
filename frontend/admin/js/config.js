@@ -16,4 +16,4 @@ function resolveApiBaseUrl() {
 }
 
 export const API_BASE_URL = resolveApiBaseUrl();
-export const APP_NAME = 'Luma Botanics';
+export const APP_NAME = 'Luma Skin Care';

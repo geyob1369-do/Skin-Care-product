@@ -15,26 +15,26 @@ export function renderLoginPage(container, { onSuccess, message = '' } = {}) {
       <section class="login-hero" aria-label="About the seller dashboard">
         <div class="login-hero__brand">
           <span class="login-hero__mark">${icon('leaf', 22)}</span>
-          <span>Luma Botanics</span>
+          <span>Luma Skin Care</span>
         </div>
         <div class="login-hero__content">
           <p class="login-hero__eyebrow">Local Skincare Ethiopia</p>
           <h1 class="login-hero__title">Care for your store,<br>from one calm place.</h1>
-          <p class="login-hero__text">The seller dashboard for Luma Botanics. Review store activity, confirm bank transfers and keep your catalog in order.</p>
+          <p class="login-hero__text">The seller dashboard for Luma Skin Care. Review store activity, confirm bank transfers and keep your catalog in order.</p>
           <ul class="login-hero__features">
             <li>${icon('check', 16)} Live order and payment figures</li>
             <li>${icon('check', 16)} Real data from your store backend</li>
             <li>${icon('check', 16)} A private session for authorized admins</li>
           </ul>
         </div>
-        <p class="login-hero__footer">Luma Botanics · Seller Studio</p>
+        <p class="login-hero__footer">Luma Skin Care · Seller Studio</p>
       </section>
 
       <section class="login-panel" aria-label="Admin sign in">
         <form id="login-form" class="login-card" novalidate>
           <div class="login-card__brand-mobile">
             ${icon('leaf', 20)}
-            <span>Luma Botanics</span>
+            <span>Luma Skin Care</span>
           </div>
           <h2 class="login-card__title">Welcome back</h2>
           <p class="login-card__subtitle">Sign in with your administrator account.</p>

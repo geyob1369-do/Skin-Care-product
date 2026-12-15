@@ -146,6 +146,6 @@ server.on('error', (error) => {
 });
 
 server.listen(port, '127.0.0.1', () => {
-  console.log(`Luma Botanics admin dashboard: http://127.0.0.1:${port}`);
+  console.log(`Luma Skin Care admin dashboard: http://127.0.0.1:${port}`);
   console.log(`API proxy target: ${apiTarget.origin} (requests to /api are forwarded)`);
 });

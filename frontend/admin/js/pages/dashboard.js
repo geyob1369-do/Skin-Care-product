@@ -210,7 +210,7 @@ export async function renderDashboardPage(container) {
   container.innerHTML = `
     ${pageHeading({
       title: 'Store overview',
-      description: 'Live figures from the Luma Botanics backend. Revenue counts only orders with a verified paid payment.',
+      description: 'Live figures from the Luma Skin Care store. Revenue counts only orders with a verified paid payment.',
       actionsHtml: `<button type="button" class="btn btn--secondary" id="dashboard-refresh">${icon('refresh', 16)}<span>Refresh</span></button>`,
     })}
     <div id="dashboard-updated" class="cluster cluster--between"></div>

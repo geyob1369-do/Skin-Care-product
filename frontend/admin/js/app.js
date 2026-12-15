@@ -111,7 +111,7 @@ function showLogin(message = '') {
   closeSidebar();
   shell.hidden = true;
   loginView.hidden = false;
-  document.title = 'Sign in · Luma Botanics Seller Dashboard';
+  document.title = 'Sign in · Luma Skin Care Seller Dashboard';
   renderLoginPage(loginView, {
     message,
     onSuccess: () => {
@@ -139,7 +139,7 @@ function mountRoute(route) {
   shell.hidden = false;
   updateNavigationActive(route.path);
   pageTitle.textContent = route.label;
-  document.title = `${route.label} · Luma Botanics Seller Dashboard`;
+  document.title = `${route.label} · Luma Skin Care Seller Dashboard`;
   renderAdminIdentity();
 
   const pageRoot = document.createElement('div');
