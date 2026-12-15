@@ -1,5 +1,7 @@
+import { renderCategoriesPage } from './pages/categories.js';
 import { renderDashboardPage } from './pages/dashboard.js';
 import { renderPlaceholderPage } from './pages/placeholder.js';
+import { renderProductsPage } from './pages/products.js';
 
 // All sidebar sections are listed so the navigation structure is complete.
 // Sections without an implemented page yet use an honest placeholder and will
@@ -23,15 +25,15 @@ export const NAV_GROUPS = [
         path: '/products',
         label: 'Products',
         icon: 'products',
-        planned: true,
-        summary: 'Product listing, search, details, create, edit and activation.',
+        render: renderProductsPage,
+        summary: 'Product listing, search, details, create, edit and activation.'
       },
       {
         path: '/categories',
         label: 'Categories',
         icon: 'categories',
-        planned: true,
-        summary: 'Category listing and the category actions supported by the backend.',
+        render: renderCategoriesPage,
+        summary: 'Read-only category listing from the public categories endpoint.'
       },
       {
         path: '/inventory',

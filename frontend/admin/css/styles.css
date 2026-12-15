@@ -2398,6 +2398,10 @@ a {
   font-size: 0.82em;
 }
 
+.text-preline {
+  white-space: pre-line;
+}
+
 .count-emphasis {
   font-family: var(--font-display);
   font-size: clamp(2.2rem, 4vw, 3rem);
