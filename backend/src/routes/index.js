@@ -1,12 +1,16 @@
 import { Router } from 'express';
 import { testDatabaseConnection } from '../config/database.js';
+import authRoutes from './authRoutes.js';
 import categoryRoutes from './categoryRoutes.js';
 import productRoutes from './productRoutes.js';
+import userRoutes from './userRoutes.js';
 
 const router = Router();
 
+router.use('/api/auth', authRoutes);
 router.use('/api/categories', categoryRoutes);
 router.use('/api/products', productRoutes);
+router.use('/api/users', userRoutes);
 
 router.get('/', (req, res) => {
   res.json({

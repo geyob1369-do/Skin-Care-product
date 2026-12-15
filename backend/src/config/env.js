@@ -12,6 +12,14 @@ function parsePort(value, fallback, name) {
   return parsed;
 }
 
+function parseJwtSecret(value) {
+  const secret = value ?? '';
+  if (secret.length < 32) {
+    throw new Error('JWT_SECRET must be set in .env and must be at least 32 characters long.');
+  }
+  return secret;
+}
+
 export const config = Object.freeze({
   port: parsePort(process.env.PORT, 5000, 'PORT'),
   db: Object.freeze({
@@ -20,5 +28,9 @@ export const config = Object.freeze({
     name: process.env.DB_NAME ?? 'local_skincare',
     user: process.env.DB_USER ?? 'postgres',
     password: process.env.DB_PASSWORD ?? '',
+  }),
+  jwt: Object.freeze({
+    secret: parseJwtSecret(process.env.JWT_SECRET),
+    expiresIn: process.env.JWT_EXPIRES_IN?.trim() || '1d',
   }),
 });
