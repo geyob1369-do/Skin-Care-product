@@ -10,6 +10,7 @@ import {
   removeReceiptFile,
   storeReceiptFile,
 } from './receiptStorage.js';
+import { logAdminAction } from './auditService.js';
 
 // Payment logic for Task 6C. All amounts come from the database (orders.total_amount),
 // never from the client. Payment confirmation always uses a PostgreSQL
@@ -881,16 +882,13 @@ async function handleWebhookEvent(provider, event) {
 }
 
 // ---------------------------------------------------------------------------
-// Administrative verification preparation (NOT EXPOSED AS AN HTTP ROUTE).
+// Administrative manual-payment verification (used by protected admin routes).
 //
-// No admin authentication system exists yet. These service functions are ready
-// for the future admin dashboard, which must add strong admin authorization
-// before calling them. Customers cannot reach them through any public route.
-// Manual bank transfers stay 'under_review' until an authorized administrator
-// approves or rejects them.
+// Approval reuses confirmPaymentRecord above, so stock deduction, order status
+// and rollback behavior stay identical to the existing confirmation path.
 // ---------------------------------------------------------------------------
 
-export async function approveManualPayment(paymentId) {
+export async function approveManualPayment(paymentId, adminId, { ipAddress = null } = {}) {
   const client = await pool.connect();
   let payment = null;
   try {
@@ -914,8 +912,7 @@ export async function approveManualPayment(paymentId) {
       throw createHttpError(409, 'Only bank transfer payments can be manually approved.');
     }
     if (payment.status === 'paid') {
-      await client.query('COMMIT');
-      return { outcome: 'already_processed', paymentId: payment.id, orderId: payment.order_id };
+      throw createHttpError(409, 'Payment has already been approved.');
     }
     if (!ACTIVE_PAYMENT_STATUSES.includes(payment.status)) {
       throw createHttpError(409, 'Payment is not eligible for approval.');
@@ -927,8 +924,31 @@ export async function approveManualPayment(paymentId) {
     const result = await confirmPaymentRecord(client, payment, {
       gatewayTransactionId: null,
     });
+
+    const reviewResult = await client.query(
+      `UPDATE payments
+       SET reviewed_by_admin_id = $2,
+           reviewed_at = NOW(),
+           rejection_reason = NULL
+       WHERE id = $1
+       RETURNING ${PAYMENT_SELECT_COLUMNS}`,
+      [payment.id, adminId]
+    );
+
+    await logAdminAction(client, {
+      adminId,
+      action: 'payment.approve',
+      entityType: 'payment',
+      entityId: payment.id,
+      details: { orderId: payment.order_id, outcome: result.outcome },
+      ipAddress,
+    });
+
     await client.query('COMMIT');
-    return result;
+    return {
+      ...result,
+      payment: formatPayment(reviewResult.rows[0]),
+    };
   } catch (err) {
     await client.query('ROLLBACK').catch(() => {});
     if (payment && err instanceof PaymentReconciliationError) {
@@ -938,6 +958,18 @@ export async function approveManualPayment(paymentId) {
         issueType: err.issueType,
         details: err.details,
         gatewayTransactionId: null,
+      });
+      await logAdminAction(pool, {
+        adminId,
+        action: 'payment.approve',
+        entityType: 'payment',
+        entityId: payment.id,
+        details: {
+          orderId: payment.order_id,
+          outcome: 'reconciliation_required',
+          issueType: err.issueType,
+        },
+        ipAddress,
       });
       return {
         outcome: 'reconciliation_required',
@@ -952,13 +984,18 @@ export async function approveManualPayment(paymentId) {
   }
 }
 
-export async function rejectManualPayment(paymentId, reason) {
+export async function rejectManualPayment(
+  paymentId,
+  reason,
+  adminId,
+  { ipAddress = null } = {}
+) {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
 
     const paymentResult = await client.query(
-      `SELECT id, payment_method, status
+      `SELECT id, order_id, payment_method, status
        FROM payments
        WHERE id = $1
        FOR UPDATE`,
@@ -980,11 +1017,25 @@ export async function rejectManualPayment(paymentId, reason) {
 
     const result = await client.query(
       `UPDATE payments
-       SET status = 'rejected', status_message = $2
+       SET status = 'rejected',
+           status_message = $2,
+           rejection_reason = $2,
+           reviewed_by_admin_id = $3,
+           reviewed_at = NOW()
        WHERE id = $1
        RETURNING ${PAYMENT_SELECT_COLUMNS}`,
-      [paymentId, reason]
+      [paymentId, reason, adminId]
     );
+
+    await logAdminAction(client, {
+      adminId,
+      action: 'payment.reject',
+      entityType: 'payment',
+      entityId: paymentId,
+      details: { orderId: payment.order_id, reason },
+      ipAddress,
+    });
+
     await client.query('COMMIT');
     return { payment: formatPayment(result.rows[0]) };
   } catch (err) {

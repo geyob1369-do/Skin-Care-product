@@ -108,15 +108,15 @@ Configure the webhook URL in the Chapa dashboard as
 Customer redirects are never accepted as proof of payment; no such endpoint
 exists.
 
-## Administrative verification (not exposed)
+## Administrative verification
 
-No admin authentication exists yet. There are no admin payment routes.
-`approveManualPayment(paymentId)` and `rejectManualPayment(paymentId, reason)`
-exist in `src/services/paymentService.js` for the future admin dashboard, but
-no HTTP route calls them. Approval uses the same atomic transaction (payment,
-order, inventory). Before exposing them, the admin dashboard must add strong
-administrator authentication and authorization and resolve/review rows in
-`payment_reconciliation_issues`.
+Task 7 added admin authentication and protected admin endpoints. Manual
+payments are reviewed through `/api/admin/payments/...` (see `ADMIN_API.md`).
+`approveManualPayment(paymentId, adminId, context)` and
+`rejectManualPayment(paymentId, reason, adminId, context)` in
+`src/services/paymentService.js` record the administrator, timestamp and
+rejection reason, and write an audit log entry. Approval still uses the same
+atomic transaction (payment, order, inventory) and reconciliation issue flow.
 
 ## Customer endpoints
 

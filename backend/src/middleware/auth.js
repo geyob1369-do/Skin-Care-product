@@ -23,6 +23,14 @@ export function requireAuth(req, res, next) {
       algorithms: ['HS256'],
     });
 
+    // Admin tokens are a separate token type and must never authenticate as a
+    // customer, even if both secrets were configured to the same value.
+    if (payload?.tokenType === 'admin') {
+      return res.status(401).json({
+        error: { status: 401, message: 'Invalid token.' },
+      });
+    }
+
     const customerId = Number(payload?.sub);
     if (!Number.isInteger(customerId) || customerId < 1) {
       return res.status(401).json({

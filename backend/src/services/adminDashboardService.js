@@ -1,0 +1,136 @@
+import { pool } from '../config/database.js';
+import { centsToNumber, decimalToCents } from '../utils/money.js';
+
+// Dashboard aggregates use SQL queries with counts and LIMIT clauses. No full
+// table is loaded into Node.js. Verified revenue includes only orders that are
+// paid and have a paid payment with a verification timestamp.
+export async function getAdminDashboardSummary() {
+  const countsResult = await pool.query(`
+    SELECT
+      (SELECT COUNT(*)::int FROM products) AS total_products,
+      (SELECT COUNT(*)::int FROM products WHERE is_available = TRUE) AS active_products,
+      (SELECT COUNT(*)::int FROM customers) AS total_customers,
+      (SELECT COUNT(*)::int FROM orders) AS total_orders,
+      (SELECT COUNT(*)::int FROM orders WHERE status = 'pending_payment') AS orders_pending_payment,
+      (SELECT COUNT(*)::int FROM payments WHERE status = 'pending') AS pending_payments,
+      (
+        SELECT COUNT(*)::int
+        FROM payments
+        WHERE payment_method = 'bank_transfer'
+          AND status IN ('submitted', 'under_review')
+      ) AS payments_awaiting_review,
+      (
+        SELECT COUNT(*)::int
+        FROM payment_reconciliation_issues
+        WHERE status = 'open'
+      ) AS open_reconciliation_issues,
+      (
+        SELECT COUNT(*)::int
+        FROM orders o
+        WHERE o.status = 'paid'
+          AND EXISTS (
+            SELECT 1 FROM payments p
+            WHERE p.order_id = o.id
+              AND p.status = 'paid'
+              AND p.verified_at IS NOT NULL
+          )
+      ) AS verified_paid_orders,
+      (
+        SELECT COALESCE(SUM(o.total_amount), 0)::text
+        FROM orders o
+        WHERE o.status = 'paid'
+          AND EXISTS (
+            SELECT 1 FROM payments p
+            WHERE p.order_id = o.id
+              AND p.status = 'paid'
+              AND p.verified_at IS NOT NULL
+          )
+      ) AS verified_revenue
+  `);
+
+  const counts = countsResult.rows[0];
+
+  const recentOrdersResult = await pool.query(
+    `SELECT
+       o.id,
+       o.status,
+       o.total_amount::text AS total_amount,
+       o.created_at,
+       o.updated_at,
+       c.id AS customer_id,
+       c.full_name AS customer_name,
+       c.email AS customer_email
+     FROM orders o
+     JOIN customers c ON c.id = o.customer_id
+     ORDER BY o.created_at DESC, o.id DESC
+     LIMIT 10`
+  );
+
+  const recentPaymentsResult = await pool.query(
+    `SELECT
+       p.id,
+       p.order_id,
+       p.customer_id,
+       p.payment_method,
+       p.status,
+       p.amount::text AS amount,
+       p.currency,
+       p.transaction_reference,
+       p.created_at,
+       p.updated_at,
+       p.verified_at,
+       c.full_name AS customer_name,
+       c.email AS customer_email
+     FROM payments p
+     JOIN customers c ON c.id = p.customer_id
+     ORDER BY p.created_at DESC, p.id DESC
+     LIMIT 10`
+  );
+
+  return {
+    summary: {
+      totalProducts: counts.total_products,
+      activeProducts: counts.active_products,
+      totalCustomers: counts.total_customers,
+      totalOrders: counts.total_orders,
+      ordersPendingPayment: counts.orders_pending_payment,
+      pendingPayments: counts.pending_payments,
+      paymentsAwaitingReview: counts.payments_awaiting_review,
+      openReconciliationIssues: counts.open_reconciliation_issues,
+      verifiedPaidOrders: counts.verified_paid_orders,
+      verifiedRevenue: centsToNumber(decimalToCents(counts.verified_revenue)),
+      currency: 'ETB',
+    },
+    recentOrders: recentOrdersResult.rows.map((row) => ({
+      id: row.id,
+      status: row.status,
+      total: centsToNumber(decimalToCents(row.total_amount)),
+      currency: 'ETB',
+      createdAt: row.created_at,
+      updatedAt: row.updated_at,
+      customer: {
+        id: row.customer_id,
+        fullName: row.customer_name,
+        email: row.customer_email,
+      },
+    })),
+    recentPaymentActivity: recentPaymentsResult.rows.map((row) => ({
+      id: row.id,
+      orderId: row.order_id,
+      customerId: row.customer_id,
+      paymentMethod: row.payment_method,
+      status: row.status,
+      amount: centsToNumber(decimalToCents(row.amount)),
+      currency: row.currency,
+      transactionReference: row.transaction_reference ?? null,
+      createdAt: row.created_at,
+      updatedAt: row.updated_at,
+      verifiedAt: row.verified_at ?? null,
+      customer: {
+        id: row.customer_id,
+        fullName: row.customer_name,
+        email: row.customer_email,
+      },
+    })),
+  };
+}

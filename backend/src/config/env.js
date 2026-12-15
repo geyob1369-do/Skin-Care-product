@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import dotenv from 'dotenv';
@@ -59,6 +60,25 @@ function parseOptionalHttpsUrl(value, name) {
   return trimmed;
 }
 
+// Admin tokens always use a different signing key than customer tokens.
+// ADMIN_JWT_SECRET is recommended in production. When it is not set, derive a
+// domain-separated admin key from JWT_SECRET so the two token types never
+// validate with each other's key.
+function resolveAdminJwtSecret() {
+  const customerSecret = parseJwtSecret(process.env.JWT_SECRET);
+  const explicit = (process.env.ADMIN_JWT_SECRET ?? '').trim();
+  if (explicit) {
+    if (explicit.length < 32) {
+      throw new Error('ADMIN_JWT_SECRET must be at least 32 characters long.');
+    }
+    return explicit;
+  }
+  return crypto
+    .createHmac('sha256', customerSecret)
+    .update('local-skincare-admin-jwt-v1')
+    .digest('hex');
+}
+
 export const config = Object.freeze({
   port: parsePort(process.env.PORT, 5000, 'PORT'),
   db: Object.freeze({
@@ -73,6 +93,12 @@ export const config = Object.freeze({
     expiresIn: process.env.JWT_EXPIRES_IN?.trim() || '1d',
   }),
   deliveryFee: parseDeliveryFee(process.env.DELIVERY_FEE),
+  admin: Object.freeze({
+    jwtSecret: resolveAdminJwtSecret(),
+    jwtExpiresIn: (process.env.ADMIN_JWT_EXPIRES_IN ?? '').trim() || '12h',
+    issuer: 'local-skincare-admin',
+    audience: 'local-skincare-admin-api',
+  }),
   payments: Object.freeze({
     // Empty means no online gateway is selected; online payment returns 503.
     gatewayProvider: (process.env.PAYMENT_GATEWAY ?? '').trim().toLowerCase(),

@@ -137,3 +137,92 @@ export function normalizeRequiredText(value, fieldName, { min = 1, max = 150 } =
   }
   return trimmed;
 }
+
+// Optional text field. null or an empty string becomes null.
+export function normalizeOptionalText(value, fieldName, { max = 1000 } = {}) {
+  if (value === null) {
+    return null;
+  }
+  if (typeof value !== 'string') {
+    throw createHttpError(400, `${fieldName} must be a string or null.`);
+  }
+  const trimmed = value.trim();
+  if (trimmed.length > max) {
+    throw createHttpError(400, `${fieldName} must not be longer than ${max} characters.`);
+  }
+  return trimmed === '' ? null : trimmed;
+}
+
+export function requireBoolean(value, fieldName) {
+  if (typeof value !== 'boolean') {
+    throw createHttpError(400, `${fieldName} must be a boolean.`);
+  }
+  return value;
+}
+
+// Price accepts a JSON number or a numeric string with at most 2 decimal
+// places. Returns a normalised decimal string (for example "1250.50").
+export function normalizePrice(value, fieldName = 'price') {
+  let text;
+  if (typeof value === 'number') {
+    if (!Number.isFinite(value)) {
+      throw createHttpError(400, `${fieldName} must be a valid amount.`);
+    }
+    text = String(value);
+  } else if (typeof value === 'string') {
+    text = value.trim();
+  } else {
+    throw createHttpError(400, `${fieldName} is required.`);
+  }
+
+  if (!/^\d{1,10}(\.\d{1,2})?$/.test(text)) {
+    throw createHttpError(
+      400,
+      `${fieldName} must be a non-negative amount with at most 2 decimal places.`
+    );
+  }
+
+  const [whole, fraction = ''] = text.split('.');
+  return `${whole}.${fraction.padEnd(2, '0')}`;
+}
+
+// Rating accepts 0 to 5 with at most 1 decimal place.
+export function normalizeRating(value, fieldName = 'rating') {
+  let num;
+  if (typeof value === 'number') {
+    num = value;
+  } else if (typeof value === 'string' && value.trim() !== '') {
+    num = Number(value.trim());
+  } else {
+    throw createHttpError(400, `${fieldName} must be a number between 0 and 5.`);
+  }
+
+  if (!Number.isFinite(num) || num < 0 || num > 5) {
+    throw createHttpError(400, `${fieldName} must be a number between 0 and 5.`);
+  }
+  if (!/^\d+(\.\d)?$/.test(String(num))) {
+    throw createHttpError(
+      400,
+      `${fieldName} must have at most 1 decimal place.`
+    );
+  }
+  return num.toFixed(1);
+}
+
+// URL-friendly lowercase slug, for example "gentle-oat-cleanser".
+export function normalizeSlug(value, fieldName = 'slug') {
+  if (typeof value !== 'string') {
+    throw createHttpError(400, `${fieldName} must be a string.`);
+  }
+  const slug = value.trim().toLowerCase();
+  if (slug.length < 1 || slug.length > 100) {
+    throw createHttpError(400, `${fieldName} must be between 1 and 100 characters.`);
+  }
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) {
+    throw createHttpError(
+      400,
+      `${fieldName} must contain only lowercase letters, numbers and single hyphens.`
+    );
+  }
+  return slug;
+}

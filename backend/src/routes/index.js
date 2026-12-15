@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { testDatabaseConnection } from '../config/database.js';
+import adminRoutes from './adminRoutes.js';
 import authRoutes from './authRoutes.js';
 import cartRoutes from './cartRoutes.js';
 import categoryRoutes from './categoryRoutes.js';
@@ -10,6 +11,7 @@ import userRoutes from './userRoutes.js';
 
 const router = Router();
 
+router.use('/api/admin', adminRoutes);
 router.use('/api/auth', authRoutes);
 router.use('/api/cart', cartRoutes);
 router.use('/api/categories', categoryRoutes);
