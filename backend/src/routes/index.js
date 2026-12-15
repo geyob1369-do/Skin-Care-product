@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { testDatabaseConnection } from '../config/database.js';
 
 const router = Router();
 
@@ -10,10 +11,23 @@ router.get('/', (req, res) => {
   });
 });
 
-router.get('/api/health', (req, res) => {
-  res.json({
-    status: 'ok',
+router.get('/api/health', async (req, res) => {
+  const db = await testDatabaseConnection();
+
+  if (db.connected) {
+    return res.status(200).json({
+      status: 'ok',
+      service: 'local-skincare-backend',
+      database: 'connected',
+      timestamp: new Date().toISOString(),
+    });
+  }
+
+  return res.status(503).json({
+    status: 'degraded',
     service: 'local-skincare-backend',
+    database: 'disconnected',
+    databaseError: db.error,
     timestamp: new Date().toISOString(),
   });
 });

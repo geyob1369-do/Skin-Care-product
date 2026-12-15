@@ -4,12 +4,21 @@ import dotenv from 'dotenv';
 // shell has an unrelated PORT variable set.
 dotenv.config({ override: true });
 
-const parsedPort = Number.parseInt(process.env.PORT ?? '5000', 10);
-
-if (Number.isNaN(parsedPort) || parsedPort < 1 || parsedPort > 65535) {
-  throw new Error('PORT must be a number between 1 and 65535.');
+function parsePort(value, fallback, name) {
+  const parsed = Number.parseInt(value ?? String(fallback), 10);
+  if (Number.isNaN(parsed) || parsed < 1 || parsed > 65535) {
+    throw new Error(`${name} must be a number between 1 and 65535.`);
+  }
+  return parsed;
 }
 
 export const config = Object.freeze({
-  port: parsedPort,
+  port: parsePort(process.env.PORT, 5000, 'PORT'),
+  db: Object.freeze({
+    host: process.env.DB_HOST ?? 'localhost',
+    port: parsePort(process.env.DB_PORT, 5432, 'DB_PORT'),
+    name: process.env.DB_NAME ?? 'local_skincare',
+    user: process.env.DB_USER ?? 'postgres',
+    password: process.env.DB_PASSWORD ?? '',
+  }),
 });
