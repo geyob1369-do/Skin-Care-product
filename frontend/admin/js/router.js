@@ -1,5 +1,6 @@
 import { renderCategoriesPage } from './pages/categories.js';
 import { renderDashboardPage } from './pages/dashboard.js';
+import { renderOrdersPage } from './pages/orders.js';
 import { renderPlaceholderPage } from './pages/placeholder.js';
 import { renderProductsPage } from './pages/products.js';
 
@@ -51,8 +52,8 @@ export const NAV_GROUPS = [
         path: '/orders',
         label: 'Orders',
         icon: 'orders',
-        planned: true,
-        summary: 'Order listing and order details supported by the backend.',
+        render: renderOrdersPage,
+        summary: 'Read-only recent orders from the dashboard summary. Full order management is blocked by missing admin endpoints.'
       },
       {
         path: '/payments',
