@@ -14,10 +14,17 @@ payment confirmation with stock deduction.
   the payment is confirmed atomically.
 
 Payment statuses: `pending`, `submitted`, `under_review`, `paid`, `failed`,
-`rejected`, `refunded`.
+`rejected`, `refunded`. `submitted` and `under_review` are the manual
+"awaiting verification" states.
 
-Order statuses did not need a new value. Orders stay `pending_payment` during
-manual review and become `paid` only after a verified confirmation.
+Cart & Orders (Task 6B) creates orders as `pending` and reserves (deducts)
+stock at checkout. Orders stay `pending` during payment review and become
+`confirmed` only after a verified confirmation. Legacy `pending_payment` and
+`paid` order values remain valid. Because checkout already reserved stock,
+payment confirmation does not deduct it again when `orders.stock_reserved` is
+true. Legacy orders without a reservation still revalidate and deduct stock at
+confirmation. Cancelling an unpaid `pending` order restores reserved stock;
+customers cannot cancel orders with an active or paid payment.
 
 ## Manual bank transfer
 
@@ -97,9 +104,10 @@ Configure the webhook URL in the Chapa dashboard as
    record.
 4. Calls the Chapa verify endpoint before confirming a successful payment.
 5. Confirms atomically in one PostgreSQL transaction: lock payment, verify not
-   already processed, lock and check the order, lock products, revalidate
-   stock, deduct stock, mark payment `paid` (with `verified_at`), mark order
-   `paid`, commit. Any failure rolls back.
+   already processed, lock and check the order, mark payment `paid` (with
+   `verified_at`), mark order `confirmed`, commit. Any failure rolls back. For
+   legacy orders without reserved stock, the transaction also locks products,
+   revalidates stock and deducts stock.
 6. If the payment is genuine but the order cannot be fulfilled (for example
    insufficient stock or the order is already paid), the transaction rolls
    back, the payment is not marked `paid`, and a row is written to

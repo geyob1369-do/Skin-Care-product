@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { pool } from '../config/database.js';
 import { config } from '../config/env.js';
 import { createHttpError } from '../utils/httpError.js';
@@ -7,30 +8,50 @@ import {
   decimalToCents,
 } from '../utils/money.js';
 
-// New orders wait for payment. Stock is checked here but NOT decremented.
-// When payment is confirmed (Task 6C), stock must be revalidated and deducted
-// in one transaction. Until then, two unpaid orders can both pass the stock
-// check, so this design does not fully prevent overselling before payment.
-const NEW_ORDER_STATUS = 'pending_payment';
+// New orders wait for payment. Stock is validated and reserved (deducted)
+// atomically at checkout, so payment confirmation must not deduct it again.
+// Cancellation restores reserved stock exactly once.
+const NEW_ORDER_STATUS = 'pending';
+const CANCELLABLE_ORDER_STATUSES = ['pending', 'pending_payment'];
+const ACTIVE_OR_PAID_PAYMENT_STATUSES = ['pending', 'submitted', 'under_review', 'paid'];
+const MAX_REFERENCE_ATTEMPTS = 5;
 
 const ORDER_COLUMNS = `
   id,
+  order_reference,
   status,
   subtotal::text AS subtotal,
   delivery_fee::text AS delivery_fee,
   total_amount::text AS total_amount,
   delivery_recipient_name,
   delivery_phone,
+  delivery_region,
+  delivery_city,
+  delivery_subcity,
+  delivery_woreda,
   delivery_address,
   delivery_instructions,
+  stock_reserved,
+  cancelled_at,
   created_at,
   updated_at
 `;
 
+function generateOrderReference() {
+  const now = new Date();
+  const year = now.getUTCFullYear();
+  const month = String(now.getUTCMonth() + 1).padStart(2, '0');
+  const day = String(now.getUTCDate()).padStart(2, '0');
+  const random = crypto.randomBytes(4).toString('hex').toUpperCase();
+  return `LS-${year}${month}${day}-${random}`;
+}
+
 function formatOrderSummary(row) {
   return {
     id: row.id,
+    orderReference: row.order_reference,
     status: row.status,
+    currency: 'ETB',
     subtotal: centsToNumber(decimalToCents(row.subtotal)),
     deliveryFee: centsToNumber(decimalToCents(row.delivery_fee)),
     total: centsToNumber(decimalToCents(row.total_amount)),
@@ -53,9 +74,14 @@ function formatOrderDetail(orderRow, itemRows) {
   return {
     ...formatOrderSummary(orderRow),
     updatedAt: orderRow.updated_at,
+    cancelledAt: orderRow.cancelled_at ?? null,
     delivery: {
       recipientName: orderRow.delivery_recipient_name,
       phone: orderRow.delivery_phone,
+      region: orderRow.delivery_region ?? null,
+      city: orderRow.delivery_city ?? null,
+      subcity: orderRow.delivery_subcity ?? null,
+      woreda: orderRow.delivery_woreda ?? null,
       address: orderRow.delivery_address,
       instructions: orderRow.delivery_instructions,
     },
@@ -63,136 +89,179 @@ function formatOrderDetail(orderRow, itemRows) {
   };
 }
 
-export async function createOrder(customerId, delivery) {
-  const client = await pool.connect();
-  try {
-    await client.query('BEGIN');
+async function createOrderInTransaction(client, customerId, delivery) {
+  // Lock the customer's cart row so two checkout requests for the same
+  // customer cannot both create an order from the same cart.
+  const cartResult = await client.query(
+    'SELECT id FROM carts WHERE customer_id = $1 FOR UPDATE',
+    [customerId]
+  );
+  if (cartResult.rows.length === 0) {
+    throw createHttpError(400, 'Cart is empty.');
+  }
+  const cartId = cartResult.rows[0].id;
 
-    // Lock the customer's cart row for this transaction.
-    const cartResult = await client.query(
-      'SELECT id FROM carts WHERE customer_id = $1 FOR UPDATE',
-      [customerId]
+  // Prices, names and stock come from PostgreSQL, never from the client.
+  // Product rows are locked in id order to avoid deadlocks.
+  const itemsResult = await client.query(
+    `SELECT
+       ci.quantity,
+       p.id AS product_id,
+       p.name AS product_name,
+       p.price::text AS unit_price,
+       p.stock_quantity,
+       p.is_available
+     FROM cart_items ci
+     JOIN products p ON p.id = ci.product_id
+     WHERE ci.cart_id = $1
+     ORDER BY p.id ASC
+     FOR UPDATE OF p`,
+    [cartId]
+  );
+  if (itemsResult.rows.length === 0) {
+    throw createHttpError(400, 'Cart is empty.');
+  }
+
+  const lines = [];
+  let subtotalCents = 0;
+
+  for (const row of itemsResult.rows) {
+    if (!row.is_available) {
+      throw createHttpError(409, `Product "${row.product_name}" is not available.`);
+    }
+    if (row.quantity > row.stock_quantity) {
+      throw createHttpError(
+        409,
+        `Insufficient stock for "${row.product_name}". ${row.stock_quantity} available.`
+      );
+    }
+
+    const unitPriceCents = decimalToCents(row.unit_price);
+    const lineCents = unitPriceCents * row.quantity;
+    subtotalCents += lineCents;
+
+    lines.push({
+      productId: row.product_id,
+      productName: row.product_name,
+      unitPrice: centsToDecimalString(unitPriceCents),
+      quantity: row.quantity,
+      lineSubtotal: centsToDecimalString(lineCents),
+    });
+  }
+
+  // Reserve inventory safely. The WHERE guard prevents negative stock even if
+  // another transaction changed the row. Any later failure rolls back all
+  // deductions above.
+  for (const line of lines) {
+    const update = await client.query(
+      `UPDATE products
+       SET stock_quantity = stock_quantity - $1
+       WHERE id = $2 AND stock_quantity >= $1 AND is_available = TRUE`,
+      [line.quantity, line.productId]
     );
-    if (cartResult.rows.length === 0) {
-      throw createHttpError(400, 'Cart is empty.');
+    if (update.rowCount !== 1) {
+      throw createHttpError(
+        409,
+        `Insufficient stock for "${line.productName}".`
+      );
     }
-    const cartId = cartResult.rows[0].id;
+  }
 
-    // Prices, names and stock come from PostgreSQL, never from the client.
-    const itemsResult = await client.query(
-      `SELECT
-         ci.quantity,
-         p.id AS product_id,
-         p.name AS product_name,
-         p.price::text AS unit_price,
-         p.stock_quantity,
-         p.is_available
-       FROM cart_items ci
-       JOIN products p ON p.id = ci.product_id
-       WHERE ci.cart_id = $1
-       ORDER BY ci.id ASC
-       FOR UPDATE OF p`,
-      [cartId]
-    );
-    if (itemsResult.rows.length === 0) {
-      throw createHttpError(400, 'Cart is empty.');
-    }
+  const deliveryFeeCents = decimalToCents(config.deliveryFee);
+  const totalCents = subtotalCents + deliveryFeeCents;
+  const orderReference = generateOrderReference();
 
-    const lines = [];
-    let subtotalCents = 0;
+  const orderResult = await client.query(
+    `INSERT INTO orders (
+       customer_id,
+       order_reference,
+       status,
+       subtotal,
+       delivery_fee,
+       total_amount,
+       delivery_recipient_name,
+       delivery_phone,
+       delivery_region,
+       delivery_city,
+       delivery_subcity,
+       delivery_woreda,
+       delivery_address,
+       delivery_instructions,
+       stock_reserved
+     )
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, TRUE)
+     RETURNING ${ORDER_COLUMNS}`,
+    [
+      customerId,
+      orderReference,
+      NEW_ORDER_STATUS,
+      centsToDecimalString(subtotalCents),
+      centsToDecimalString(deliveryFeeCents),
+      centsToDecimalString(totalCents),
+      delivery.recipientName,
+      delivery.phone,
+      delivery.region,
+      delivery.city,
+      delivery.subcity,
+      delivery.woreda,
+      delivery.address,
+      delivery.instructions,
+    ]
+  );
+  const orderRow = orderResult.rows[0];
 
-    for (const row of itemsResult.rows) {
-      if (!row.is_available) {
-        throw createHttpError(409, `Product "${row.product_name}" is not available.`);
-      }
-      if (row.quantity > row.stock_quantity) {
-        throw createHttpError(
-          409,
-          `Insufficient stock for "${row.product_name}". ${row.stock_quantity} available.`
-        );
-      }
-
-      const unitPriceCents = decimalToCents(row.unit_price);
-      const lineCents = unitPriceCents * row.quantity;
-      subtotalCents += lineCents;
-
-      lines.push({
-        productId: row.product_id,
-        productName: row.product_name,
-        unitPrice: centsToDecimalString(unitPriceCents),
-        quantity: row.quantity,
-        lineSubtotal: centsToDecimalString(lineCents),
-      });
-    }
-
-    const deliveryFeeCents = decimalToCents(config.deliveryFee);
-    const totalCents = subtotalCents + deliveryFeeCents;
-
-    const orderResult = await client.query(
-      `INSERT INTO orders (
-         customer_id,
-         status,
-         subtotal,
-         delivery_fee,
-         total_amount,
-         delivery_recipient_name,
-         delivery_phone,
-         delivery_address,
-         delivery_instructions
+  const itemRows = [];
+  for (const line of lines) {
+    const itemResult = await client.query(
+      `INSERT INTO order_items (
+         order_id, product_id, product_name, unit_price, quantity, line_subtotal
        )
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-       RETURNING ${ORDER_COLUMNS}`,
+       VALUES ($1, $2, $3, $4, $5, $6)
+       RETURNING
+         id,
+         product_id,
+         product_name,
+         unit_price::text AS unit_price,
+         quantity,
+         line_subtotal::text AS line_subtotal`,
       [
-        customerId,
-        NEW_ORDER_STATUS,
-        centsToDecimalString(subtotalCents),
-        centsToDecimalString(deliveryFeeCents),
-        centsToDecimalString(totalCents),
-        delivery.recipientName,
-        delivery.phone,
-        delivery.address,
-        delivery.instructions,
+        orderRow.id,
+        line.productId,
+        line.productName,
+        line.unitPrice,
+        line.quantity,
+        line.lineSubtotal,
       ]
     );
-    const orderRow = orderResult.rows[0];
+    itemRows.push(itemResult.rows[0]);
+  }
 
-    const itemRows = [];
-    for (const line of lines) {
-      const itemResult = await client.query(
-        `INSERT INTO order_items (
-           order_id, product_id, product_name, unit_price, quantity, line_subtotal
-         )
-         VALUES ($1, $2, $3, $4, $5, $6)
-         RETURNING
-           id,
-           product_id,
-           product_name,
-           unit_price::text AS unit_price,
-           quantity,
-           line_subtotal::text AS line_subtotal`,
-        [
-          orderRow.id,
-          line.productId,
-          line.productName,
-          line.unitPrice,
-          line.quantity,
-          line.lineSubtotal,
-        ]
-      );
-      itemRows.push(itemResult.rows[0]);
+  // Clear the cart only inside this transaction, after order creation succeeds.
+  await client.query('DELETE FROM cart_items WHERE cart_id = $1', [cartId]);
+  await client.query('UPDATE carts SET updated_at = NOW() WHERE id = $1', [cartId]);
+
+  return formatOrderDetail(orderRow, itemRows);
+}
+
+export async function createOrder(customerId, delivery) {
+  for (let attempt = 1; ; attempt += 1) {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const order = await createOrderInTransaction(client, customerId, delivery);
+      await client.query('COMMIT');
+      return { order };
+    } catch (err) {
+      await client.query('ROLLBACK').catch(() => {});
+      const referenceCollision =
+        err?.code === '23505' && err?.constraint === 'orders_order_reference_unique';
+      if (referenceCollision && attempt < MAX_REFERENCE_ATTEMPTS) {
+        continue;
+      }
+      throw err;
+    } finally {
+      client.release();
     }
-
-    // Clear the cart only inside this transaction. Stock is not decremented.
-    await client.query('DELETE FROM cart_items WHERE cart_id = $1', [cartId]);
-    await client.query('UPDATE carts SET updated_at = NOW() WHERE id = $1', [cartId]);
-
-    await client.query('COMMIT');
-    return { order: formatOrderDetail(orderRow, itemRows) };
-  } catch (err) {
-    await client.query('ROLLBACK').catch(() => {});
-    throw err;
-  } finally {
-    client.release();
   }
 }
 
@@ -206,6 +275,7 @@ export async function listOrders(customerId, { page, limit }) {
   const result = await pool.query(
     `SELECT
        id,
+       order_reference,
        status,
        subtotal::text AS subtotal,
        delivery_fee::text AS delivery_fee,
@@ -255,4 +325,84 @@ export async function findOrderById(customerId, orderId) {
   );
 
   return formatOrderDetail(orderResult.rows[0], itemsResult.rows);
+}
+
+export async function cancelOrder(customerId, orderId) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+
+    // Ownership is part of the query, so another customer's order is 404.
+    const orderResult = await client.query(
+      `SELECT id, status, stock_reserved
+       FROM orders
+       WHERE id = $1 AND customer_id = $2
+       FOR UPDATE`,
+      [orderId, customerId]
+    );
+    if (orderResult.rows.length === 0) {
+      throw createHttpError(404, 'Order not found.');
+    }
+    const order = orderResult.rows[0];
+
+    if (order.status === 'cancelled') {
+      throw createHttpError(409, 'Order is already cancelled.');
+    }
+    if (!CANCELLABLE_ORDER_STATUSES.includes(order.status)) {
+      throw createHttpError(409, 'Order cannot be cancelled in its current status.');
+    }
+
+    // An order with an active or paid payment needs administrative handling.
+    const paymentResult = await client.query(
+      `SELECT id, status
+       FROM payments
+       WHERE order_id = $1 AND status = ANY($2::text[])
+       LIMIT 1`,
+      [orderId, ACTIVE_OR_PAID_PAYMENT_STATUSES]
+    );
+    if (paymentResult.rows.length > 0) {
+      throw createHttpError(
+        409,
+        'Order has an active or completed payment and cannot be cancelled.'
+      );
+    }
+
+    // Return reserved stock once. Products are locked/updated in id order.
+    if (order.stock_reserved) {
+      const itemsResult = await client.query(
+        `SELECT product_id, SUM(quantity)::int AS quantity
+         FROM order_items
+         WHERE order_id = $1 AND product_id IS NOT NULL
+         GROUP BY product_id
+         ORDER BY product_id ASC`,
+        [orderId]
+      );
+      for (const row of itemsResult.rows) {
+        await client.query(
+          `UPDATE products
+           SET stock_quantity = stock_quantity + $1
+           WHERE id = $2`,
+          [row.quantity, row.product_id]
+        );
+      }
+    }
+
+    await client.query(
+      `UPDATE orders
+       SET status = 'cancelled',
+           cancelled_at = NOW(),
+           stock_reserved = FALSE
+       WHERE id = $1`,
+      [orderId]
+    );
+
+    await client.query('COMMIT');
+    const orderDetail = await findOrderById(customerId, orderId);
+    return { order: orderDetail };
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw err;
+  } finally {
+    client.release();
+  }
 }

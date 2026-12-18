@@ -7,6 +7,7 @@ import {
   requireObjectBody,
 } from '../utils/validation.js';
 import {
+  cancelOrder,
   createOrder,
   findOrderById,
   listOrders,
@@ -28,6 +29,23 @@ function normalizeDeliveryInput(delivery) {
   }
   const phone = normalizePhone(delivery.phone);
 
+  const region = normalizeRequiredText(delivery.region, 'delivery.region', {
+    min: 2,
+    max: 100,
+  });
+  const city = normalizeRequiredText(delivery.city, 'delivery.city', {
+    min: 2,
+    max: 100,
+  });
+  const subcity = normalizeRequiredText(delivery.subcity, 'delivery.subcity', {
+    min: 2,
+    max: 100,
+  });
+  const woreda = normalizeRequiredText(delivery.woreda, 'delivery.woreda', {
+    min: 2,
+    max: 100,
+  });
+
   const address = normalizeRequiredText(delivery.address, 'delivery.address', {
     min: 5,
     max: 500,
@@ -48,15 +66,24 @@ function normalizeDeliveryInput(delivery) {
     instructions = trimmed === '' ? null : trimmed;
   }
 
-  return { recipientName, phone, address, instructions };
+  return {
+    recipientName,
+    phone,
+    region,
+    city,
+    subcity,
+    woreda,
+    address,
+    instructions,
+  };
 }
 
 export async function createOrderHandler(req, res) {
   const body = requireObjectBody(req.body);
   const delivery = normalizeDeliveryInput(body.delivery);
 
-  // Only delivery data is read from the body. Prices, totals and customer id
-  // always come from the database and the authenticated token.
+  // Only delivery data is read from the body. Prices, totals, product ids,
+  // order status and customer id always come from the database and token.
   const result = await createOrder(req.customer.id, delivery);
   res.status(201).json(result);
 }
@@ -78,7 +105,7 @@ export async function listOrdersHandler(req, res) {
 }
 
 export async function getOrderHandler(req, res) {
-  const orderId = parseId(req.params.id, 'order id');
+  const orderId = parseId(req.params.orderId, 'order id');
 
   const order = await findOrderById(req.customer.id, orderId);
   if (!order) {
@@ -88,4 +115,10 @@ export async function getOrderHandler(req, res) {
   }
 
   return res.status(200).json({ order });
+}
+
+export async function cancelOrderHandler(req, res) {
+  const orderId = parseId(req.params.orderId, 'order id');
+  const result = await cancelOrder(req.customer.id, orderId);
+  res.status(200).json(result);
 }

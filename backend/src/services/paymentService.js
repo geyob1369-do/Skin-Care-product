@@ -14,10 +14,14 @@ import { logAdminAction } from './auditService.js';
 
 // Payment logic for Task 6C. All amounts come from the database (orders.total_amount),
 // never from the client. Payment confirmation always uses a PostgreSQL
-// transaction that locks the payment, order and products, revalidates stock,
-// deducts stock and updates both payment and order atomically.
+// transaction that locks the payment and order and updates both atomically.
+// Orders created through checkout already reserved (deducted) stock atomically,
+// so confirmation must not deduct it a second time. Legacy orders without a
+// stock reservation still revalidate and deduct stock at confirmation.
 
 const ACTIVE_PAYMENT_STATUSES = ['pending', 'submitted', 'under_review'];
+const UNPAID_ORDER_STATUSES = ['pending', 'pending_payment'];
+const SETTLED_ORDER_STATUSES = ['paid', 'confirmed', 'processing', 'shipped', 'delivered'];
 
 const PAYMENT_SELECT_COLUMNS = `
   id,
@@ -160,7 +164,7 @@ async function confirmPaymentRecord(client, payment, { gatewayTransactionId = nu
 
   // Lock the order and verify it is still eligible for payment.
   const orderResult = await client.query(
-    `SELECT id, status, total_amount::text AS total_amount
+    `SELECT id, status, stock_reserved, total_amount::text AS total_amount
      FROM orders
      WHERE id = $1
      FOR UPDATE`,
@@ -170,9 +174,11 @@ async function confirmPaymentRecord(client, payment, { gatewayTransactionId = nu
   if (!order) {
     throw new PaymentReconciliationError('order_missing', { orderId: payment.order_id });
   }
-  if (order.status !== 'pending_payment') {
+  if (!UNPAID_ORDER_STATUSES.includes(order.status)) {
     throw new PaymentReconciliationError(
-      order.status === 'paid' ? 'order_already_paid' : 'order_not_eligible',
+      SETTLED_ORDER_STATUSES.includes(order.status)
+        ? 'order_already_paid'
+        : 'order_not_eligible',
       { orderStatus: order.status }
     );
   }
@@ -184,7 +190,6 @@ async function confirmPaymentRecord(client, payment, { gatewayTransactionId = nu
     });
   }
 
-  // Collect quantities per product.
   const itemsResult = await client.query(
     'SELECT product_id, quantity FROM order_items WHERE order_id = $1 ORDER BY id ASC',
     [payment.order_id]
@@ -193,60 +198,64 @@ async function confirmPaymentRecord(client, payment, { gatewayTransactionId = nu
     throw new PaymentReconciliationError('order_has_no_items', {});
   }
 
-  const required = new Map();
-  for (const row of itemsResult.rows) {
-    if (row.product_id === null) {
-      throw new PaymentReconciliationError('product_unavailable', {
-        productId: null,
-        quantity: row.quantity,
-      });
+  // Checkout orders already reserved stock. Only legacy orders without a
+  // reservation need the old revalidate-and-deduct path.
+  if (!order.stock_reserved) {
+    const required = new Map();
+    for (const row of itemsResult.rows) {
+      if (row.product_id === null) {
+        throw new PaymentReconciliationError('product_unavailable', {
+          productId: null,
+          quantity: row.quantity,
+        });
+      }
+      required.set(row.product_id, (required.get(row.product_id) ?? 0) + row.quantity);
     }
-    required.set(row.product_id, (required.get(row.product_id) ?? 0) + row.quantity);
-  }
 
-  // Lock product rows in a deterministic order to avoid deadlocks.
-  const productIds = [...required.keys()].sort((a, b) => a - b);
-  const productsResult = await client.query(
-    `SELECT id, name, stock_quantity, is_available
-     FROM products
-     WHERE id = ANY($1::int[])
-     ORDER BY id ASC
-     FOR UPDATE`,
-    [productIds]
-  );
-  const products = new Map(productsResult.rows.map((row) => [row.id, row]));
-
-  const shortages = [];
-  for (const productId of productIds) {
-    const quantity = required.get(productId);
-    const product = products.get(productId);
-    if (!product || !product.is_available || product.stock_quantity < quantity) {
-      shortages.push({
-        productId,
-        productName: product?.name ?? null,
-        requested: quantity,
-        available: product?.stock_quantity ?? 0,
-        isAvailable: product ? product.is_available : false,
-      });
-    }
-  }
-  if (shortages.length > 0) {
-    throw new PaymentReconciliationError('insufficient_stock', { shortages });
-  }
-
-  // Deduct stock safely. The WHERE condition guards against negative stock.
-  for (const productId of productIds) {
-    const quantity = required.get(productId);
-    const update = await client.query(
-      `UPDATE products
-       SET stock_quantity = stock_quantity - $1
-       WHERE id = $2 AND stock_quantity >= $1`,
-      [quantity, productId]
+    // Lock product rows in a deterministic order to avoid deadlocks.
+    const productIds = [...required.keys()].sort((a, b) => a - b);
+    const productsResult = await client.query(
+      `SELECT id, name, stock_quantity, is_available
+       FROM products
+       WHERE id = ANY($1::int[])
+       ORDER BY id ASC
+       FOR UPDATE`,
+      [productIds]
     );
-    if (update.rowCount !== 1) {
-      throw new PaymentReconciliationError('insufficient_stock', {
-        shortages: [{ productId, requested: quantity }],
-      });
+    const products = new Map(productsResult.rows.map((row) => [row.id, row]));
+
+    const shortages = [];
+    for (const productId of productIds) {
+      const quantity = required.get(productId);
+      const product = products.get(productId);
+      if (!product || !product.is_available || product.stock_quantity < quantity) {
+        shortages.push({
+          productId,
+          productName: product?.name ?? null,
+          requested: quantity,
+          available: product?.stock_quantity ?? 0,
+          isAvailable: product ? product.is_available : false,
+        });
+      }
+    }
+    if (shortages.length > 0) {
+      throw new PaymentReconciliationError('insufficient_stock', { shortages });
+    }
+
+    // Deduct stock safely. The WHERE condition guards against negative stock.
+    for (const productId of productIds) {
+      const quantity = required.get(productId);
+      const update = await client.query(
+        `UPDATE products
+         SET stock_quantity = stock_quantity - $1
+         WHERE id = $2 AND stock_quantity >= $1`,
+        [quantity, productId]
+      );
+      if (update.rowCount !== 1) {
+        throw new PaymentReconciliationError('insufficient_stock', {
+          shortages: [{ productId, requested: quantity }],
+        });
+      }
     }
   }
 
@@ -263,8 +272,9 @@ async function confirmPaymentRecord(client, payment, { gatewayTransactionId = nu
 
   const orderUpdate = await client.query(
     `UPDATE orders
-     SET status = 'paid'
-     WHERE id = $1 AND status = 'pending_payment'`,
+     SET status = 'confirmed',
+         stock_reserved = TRUE
+     WHERE id = $1 AND status IN ('pending', 'pending_payment')`,
     [payment.order_id]
   );
   if (orderUpdate.rowCount !== 1) {
@@ -391,7 +401,7 @@ export async function submitBankTransfer(
       throw createHttpError(404, 'Order not found.');
     }
     const order = orderResult.rows[0];
-    if (order.status !== 'pending_payment') {
+    if (!UNPAID_ORDER_STATUSES.includes(order.status)) {
       throw createHttpError(409, 'Order is not eligible for payment.');
     }
 
@@ -477,7 +487,7 @@ export async function initOnlinePayment(customerId, orderId) {
       throw createHttpError(404, 'Order not found.');
     }
     const order = orderResult.rows[0];
-    if (order.status !== 'pending_payment') {
+    if (!UNPAID_ORDER_STATUSES.includes(order.status)) {
       throw createHttpError(409, 'Order is not eligible for payment.');
     }
 

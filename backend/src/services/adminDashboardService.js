@@ -11,7 +11,7 @@ export async function getAdminDashboardSummary() {
       (SELECT COUNT(*)::int FROM products WHERE is_available = TRUE) AS active_products,
       (SELECT COUNT(*)::int FROM customers) AS total_customers,
       (SELECT COUNT(*)::int FROM orders) AS total_orders,
-      (SELECT COUNT(*)::int FROM orders WHERE status = 'pending_payment') AS orders_pending_payment,
+      (SELECT COUNT(*)::int FROM orders WHERE status IN ('pending', 'pending_payment')) AS orders_pending_payment,
       (SELECT COUNT(*)::int FROM payments WHERE status = 'pending') AS pending_payments,
       (
         SELECT COUNT(*)::int
@@ -27,7 +27,7 @@ export async function getAdminDashboardSummary() {
       (
         SELECT COUNT(*)::int
         FROM orders o
-        WHERE o.status = 'paid'
+        WHERE o.status IN ('paid', 'confirmed', 'processing', 'shipped', 'delivered')
           AND EXISTS (
             SELECT 1 FROM payments p
             WHERE p.order_id = o.id
@@ -38,7 +38,7 @@ export async function getAdminDashboardSummary() {
       (
         SELECT COALESCE(SUM(o.total_amount), 0)::text
         FROM orders o
-        WHERE o.status = 'paid'
+        WHERE o.status IN ('paid', 'confirmed', 'processing', 'shipped', 'delivered')
           AND EXISTS (
             SELECT 1 FROM payments p
             WHERE p.order_id = o.id

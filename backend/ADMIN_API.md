@@ -283,8 +283,10 @@ Uses SQL aggregates and limited queries. Response:
 ```
 
 Revenue rules: `verifiedRevenue` sums `orders.total_amount` only for orders
-with status `paid` that have a `paid` payment with `verified_at` set. Pending
-and rejected payments are excluded. `recentOrders` and
+with a settled status (`paid`, `confirmed`, `processing`, `shipped` or
+`delivered`) that have a `paid` payment with `verified_at` set. Pending and
+rejected payments are excluded. `ordersPendingPayment` counts orders with
+status `pending` or `pending_payment`. `recentOrders` and
 `recentPaymentActivity` return the 10 newest rows.
 
 ## Audit logging
