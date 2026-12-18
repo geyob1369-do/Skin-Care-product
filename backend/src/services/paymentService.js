@@ -151,7 +151,15 @@ async function recordReconciliationIssue({
 }
 
 // Must run inside a transaction with the payment row already locked.
-async function confirmPaymentRecord(client, payment, { gatewayTransactionId = null } = {}) {
+async function confirmPaymentRecord(
+  client,
+  payment,
+  {
+    gatewayTransactionId = null,
+    adminId = null,
+    historyReason = 'Payment verified.',
+  } = {}
+) {
   if (payment.status === 'paid') {
     return {
       outcome: 'already_processed',
@@ -280,6 +288,14 @@ async function confirmPaymentRecord(client, payment, { gatewayTransactionId = nu
   if (orderUpdate.rowCount !== 1) {
     throw new PaymentReconciliationError('order_not_eligible', {});
   }
+
+  // Record the pending -> confirmed status change in the order history.
+  await client.query(
+    `INSERT INTO order_status_history
+       (order_id, from_status, to_status, changed_by_admin_id, reason)
+     VALUES ($1, $2, 'confirmed', $3, $4)`,
+    [payment.order_id, order.status, adminId, historyReason]
+  );
 
   return {
     outcome: 'paid',
@@ -933,6 +949,8 @@ export async function approveManualPayment(paymentId, adminId, { ipAddress = nul
 
     const result = await confirmPaymentRecord(client, payment, {
       gatewayTransactionId: null,
+      adminId,
+      historyReason: 'Manual bank transfer approved.',
     });
 
     const reviewResult = await client.query(

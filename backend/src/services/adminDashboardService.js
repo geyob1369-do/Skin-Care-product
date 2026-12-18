@@ -12,6 +12,12 @@ export async function getAdminDashboardSummary() {
       (SELECT COUNT(*)::int FROM customers) AS total_customers,
       (SELECT COUNT(*)::int FROM orders) AS total_orders,
       (SELECT COUNT(*)::int FROM orders WHERE status IN ('pending', 'pending_payment')) AS orders_pending_payment,
+      (SELECT COUNT(*)::int FROM orders WHERE status = 'pending') AS orders_pending,
+      (SELECT COUNT(*)::int FROM orders WHERE status = 'confirmed') AS orders_confirmed,
+      (SELECT COUNT(*)::int FROM orders WHERE status = 'processing') AS orders_processing,
+      (SELECT COUNT(*)::int FROM orders WHERE status = 'shipped') AS orders_shipped,
+      (SELECT COUNT(*)::int FROM orders WHERE status = 'delivered') AS orders_delivered,
+      (SELECT COUNT(*)::int FROM orders WHERE status = 'cancelled') AS orders_cancelled,
       (SELECT COUNT(*)::int FROM payments WHERE status = 'pending') AS pending_payments,
       (
         SELECT COUNT(*)::int
@@ -53,15 +59,27 @@ export async function getAdminDashboardSummary() {
   const recentOrdersResult = await pool.query(
     `SELECT
        o.id,
+       o.order_reference,
        o.status,
        o.total_amount::text AS total_amount,
        o.created_at,
        o.updated_at,
        c.id AS customer_id,
        c.full_name AS customer_name,
-       c.email AS customer_email
+       c.email AS customer_email,
+       c.phone AS customer_phone,
+       (SELECT COALESCE(SUM(oi.quantity), 0)::int FROM order_items oi WHERE oi.order_id = o.id) AS item_count,
+       lp.payment_method AS latest_payment_method,
+       lp.status AS latest_payment_status
      FROM orders o
      JOIN customers c ON c.id = o.customer_id
+     LEFT JOIN LATERAL (
+       SELECT p.payment_method, p.status
+       FROM payments p
+       WHERE p.order_id = o.id
+       ORDER BY p.created_at DESC, p.id DESC
+       LIMIT 1
+     ) lp ON TRUE
      ORDER BY o.created_at DESC, o.id DESC
      LIMIT 10`
   );
@@ -94,6 +112,12 @@ export async function getAdminDashboardSummary() {
       totalCustomers: counts.total_customers,
       totalOrders: counts.total_orders,
       ordersPendingPayment: counts.orders_pending_payment,
+      ordersPending: counts.orders_pending,
+      ordersConfirmed: counts.orders_confirmed,
+      ordersProcessing: counts.orders_processing,
+      ordersShipped: counts.orders_shipped,
+      ordersDelivered: counts.orders_delivered,
+      ordersCancelled: counts.orders_cancelled,
       pendingPayments: counts.pending_payments,
       paymentsAwaitingReview: counts.payments_awaiting_review,
       openReconciliationIssues: counts.open_reconciliation_issues,
@@ -103,15 +127,24 @@ export async function getAdminDashboardSummary() {
     },
     recentOrders: recentOrdersResult.rows.map((row) => ({
       id: row.id,
+      orderReference: row.order_reference,
       status: row.status,
       total: centsToNumber(decimalToCents(row.total_amount)),
       currency: 'ETB',
+      itemCount: row.item_count,
       createdAt: row.created_at,
       updatedAt: row.updated_at,
+      payment: row.latest_payment_status
+        ? {
+            paymentMethod: row.latest_payment_method,
+            status: row.latest_payment_status,
+          }
+        : null,
       customer: {
         id: row.customer_id,
         fullName: row.customer_name,
         email: row.customer_email,
+        phone: row.customer_phone ?? null,
       },
     })),
     recentPaymentActivity: recentPaymentsResult.rows.map((row) => ({

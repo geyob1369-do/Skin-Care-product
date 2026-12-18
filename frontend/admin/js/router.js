@@ -53,7 +53,7 @@ export const NAV_GROUPS = [
         label: 'Orders',
         icon: 'orders',
         render: renderOrdersPage,
-        summary: 'Read-only recent orders from the dashboard summary. Full order management is blocked by missing admin endpoints.'
+        summary: 'Search, filter, inspect and manage orders, payments and fulfilment status.'
       },
       {
         path: '/payments',
@@ -116,6 +116,20 @@ export function parseHash() {
   if (!raw) return '';
   const path = raw.split('?')[0];
   return path.startsWith('/') ? path : `/${path}`;
+}
+
+// Optional query string after the route path, for example
+// #/orders?status=pending or #/orders?paymentStatus=under_review.
+export function parseHashQuery() {
+  const raw = window.location.hash.replace(/^#/, '');
+  const queryIndex = raw.indexOf('?');
+  if (queryIndex === -1) return {};
+  const params = new URLSearchParams(raw.slice(queryIndex + 1));
+  const query = {};
+  for (const [key, value] of params.entries()) {
+    if (!(key in query)) query[key] = value;
+  }
+  return query;
 }
 
 export function resolveRoute(path) {

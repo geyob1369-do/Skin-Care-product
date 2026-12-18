@@ -6,6 +6,7 @@ import {
   NAV_GROUPS,
   navigate,
   parseHash,
+  parseHashQuery,
   resolveRoute,
 } from './router.js';
 import { getAdmin, isAuthenticated } from './session.js';
@@ -149,7 +150,7 @@ function mountRoute(route) {
   main.focus({ preventScroll: true });
 
   try {
-    const result = route.render(pageRoot, { route, navigate });
+    const result = route.render(pageRoot, { route, navigate, query: parseHashQuery() });
     if (result && typeof result.catch === 'function') {
       result.catch((error) => {
         if (!pageRoot.isConnected) return;

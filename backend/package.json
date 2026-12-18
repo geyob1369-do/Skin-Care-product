@@ -12,6 +12,7 @@
     "db:migrate": "node src/scripts/runMigrations.js",
     "db:seed": "node src/scripts/seedDatabase.js",
     "test:cart-orders": "node src/scripts/testCartOrders.js",
+    "test:admin-orders": "node src/scripts/testAdminOrders.js",
     "admin:create": "node src/scripts/createAdmin.js"
   },
   "engines": {

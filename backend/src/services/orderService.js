@@ -236,6 +236,14 @@ async function createOrderInTransaction(client, customerId, delivery) {
     itemRows.push(itemResult.rows[0]);
   }
 
+  // Record the starting status for the order status history.
+  await client.query(
+    `INSERT INTO order_status_history
+       (order_id, from_status, to_status, changed_by_admin_id, reason)
+     VALUES ($1, NULL, $2, NULL, $3)`,
+    [orderRow.id, NEW_ORDER_STATUS, 'Order created at checkout.']
+  );
+
   // Clear the cart only inside this transaction, after order creation succeeds.
   await client.query('DELETE FROM cart_items WHERE cart_id = $1', [cartId]);
   await client.query('UPDATE carts SET updated_at = NOW() WHERE id = $1', [cartId]);
@@ -394,6 +402,13 @@ export async function cancelOrder(customerId, orderId) {
            stock_reserved = FALSE
        WHERE id = $1`,
       [orderId]
+    );
+
+    await client.query(
+      `INSERT INTO order_status_history
+         (order_id, from_status, to_status, changed_by_admin_id, reason)
+       VALUES ($1, $2, 'cancelled', NULL, $3)`,
+      [orderId, order.status, 'Cancelled by customer.']
     );
 
     await client.query('COMMIT');

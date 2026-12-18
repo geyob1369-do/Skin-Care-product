@@ -263,12 +263,46 @@ Current API transitions:
 | Status | Meaning | Set by |
 | --- | --- | --- |
 | `pending` | New unpaid order; stock is reserved | `POST /api/orders/checkout` |
-| `confirmed` | Payment verified | Payment confirmation (`PAYMENTS.md`) |
-| `cancelled` | Cancelled by customer before payment | `POST /api/orders/:orderId/cancel` |
-| `processing`, `shipped`, `delivered` | Fulfilment progress | Reserved for future admin order endpoints |
+| `confirmed` | Payment verified | Payment confirmation (`PAYMENTS.md`) or admin status endpoint after a paid payment exists |
+| `cancelled` | Cancelled before payment/fulfilment | `POST /api/orders/:orderId/cancel` (customer) or `PATCH /api/admin/orders/:orderId/status` (admin) |
+| `processing`, `shipped`, `delivered` | Fulfilment progress | `PATCH /api/admin/orders/:orderId/status` |
 | `pending_payment`, `paid` | Legacy values kept valid for existing data/API compatibility | Earlier order creation/payment code |
 
-Customers can cancel only statuses that permit it, as described above.
+Customers can cancel only statuses that permit it, as described above. Admins
+can cancel only unpaid orders without an active or paid payment. Every status
+change is stored in `order_status_history` with timestamp, administrator (when
+an admin made the change) and optional reason.
+
+## Admin order management
+
+The seller manages orders through protected admin endpoints (see `ADMIN_API.md`
+for request and response bodies):
+
+- `GET /api/admin/orders` lists all orders with server-side search (order
+  reference, customer name, customer phone), filters (order status, payment
+  status, payment method, date range), sorting (`newest` / `oldest`) and
+  pagination.
+- `GET /api/admin/orders/:orderId` returns customer, delivery, item snapshots
+  with product images, payments, payment verification history and order status
+  history.
+- `GET /api/admin/orders/:orderId/payments` returns the order's payments and
+  payment review history.
+- `PATCH /api/admin/orders/:orderId/status` validates and records status
+  transitions: `pending -> confirmed -> processing -> shipped -> delivered`.
+  `pending -> cancelled` restores reserved stock once. Invalid transitions
+  return `409`.
+- Existing admin payment endpoints review manual bank transfers:
+  `GET /api/admin/payments/:id/receipt` (private, authenticated),
+  `POST /api/admin/payments/:id/approve` and
+  `POST /api/admin/payments/:id/reject`. Approval confirms the order without a
+  second stock deduction; rejection stores a reason and leaves the order and
+  stock unchanged.
+
+The admin dashboard Orders page uses these endpoints for search, filters,
+pagination, order details, secure receipt viewing, payment approval/rejection
+with confirmation dialogs, status actions and loading/error/empty states. The
+dashboard summary adds per-status order counts and links to filtered order
+lists.
 
 ## Delivery information
 
@@ -306,6 +340,13 @@ Migration `008_order_checkout_cancellation.sql`:
 - Adds indexes on `orders.status` and reserved orders.
 - Keeps existing order, customer, product, cart and payment rows.
 
+Migration `009_order_status_history.sql`:
+
+- Adds `order_status_history` with order, old status, new status, optional
+  admin, reason and timestamp.
+- Backfills one initial history row for existing orders without deleting or
+  changing existing order rows.
+
 Inventory is deducted at checkout, not at payment confirmation. Payment
 confirmation skips stock deduction when `stock_reserved` is true, so stock is
 never deducted twice. Legacy orders with `stock_reserved = FALSE` still use the
@@ -316,15 +357,30 @@ old revalidate-and-deduct confirmation path.
 ```bash
 cd backend
 npm run test:cart-orders
+npm run test:admin-orders
 ```
 
-The script starts the real Express app on a temporary local port and uses the
-real PostgreSQL database. It tests authentication, cart add/update/remove/clear,
+Both scripts start the real Express app on a temporary local port and use the
+real PostgreSQL database.
+
+`test:cart-orders` tests authentication, cart add/update/remove/clear,
 ownership isolation, concurrent duplicate checkout, price manipulation,
 inventory reduction, cart clearing, order history/detail, cancellation and stock
 restoration, invalid checkout rollback, active-payment cancellation guard, and
-the admin dashboard summary query. Test rows are deleted and product stock is
-restored at the end.
+the admin dashboard summary query.
+
+`test:admin-orders` tests admin login, authorization isolation (missing admin
+token and customer token rejection), order listing with pagination/sorting,
+search by reference/name/phone, filters (order status, payment status, payment
+method, date range), order details (customer, delivery, items, payment
+information, history), private receipt access, invalid transition rejection,
+bank transfer approval without double stock deduction, rejection with reason,
+fulfilment status transitions, unpaid order cancellation with single stock
+restoration, active-payment cancellation guard, dashboard statistics and
+existing admin/customer endpoints.
+
+Both scripts delete their test rows, remove uploaded test receipt files and
+restore product stock at the end.
 
 Existing checks:
 
@@ -336,13 +392,13 @@ npm run db:seed
 
 ## Known limitations
 
-- Admin order management endpoints (list all orders, update fulfilment status,
-  cancel on behalf of a customer) are not part of Task 6B. `processing`,
-  `shipped` and `delivered` are accepted by the schema but no API changes them
-  yet.
 - There is no customer address book or saved-address API; delivery details are
   stored per order.
 - Payment gateway integration and payment verification are documented in
   `PAYMENTS.md`; checkout only prepares an unpaid order.
 - `POST /api/orders` remains as a compatibility alias for
   `POST /api/orders/checkout`.
+- Admins cannot cancel a confirmed or paid order because there is no refund
+  flow. Reject or resolve an active payment before cancelling an unpaid order.
+- Online gateway payments cannot be manually approved or rejected; they are
+  confirmed only by verified provider webhooks.

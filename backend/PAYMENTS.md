@@ -30,9 +30,9 @@ customers cannot cancel orders with an active or paid payment.
 
 Bank accounts are stored in the `bank_accounts` table (seller-controlled, no
 real account details are seeded or hardcoded). Only active rows are shown to
-customers through `GET /api/payments/bank-transfer/accounts`. Until the admin
-dashboard exists, the seller can add or disable an account with SQL, for
-example:
+customers through `GET /api/payments/bank-transfer/accounts`. The seller can
+manage accounts with the protected `/api/admin/bank-accounts` endpoints (see
+`ADMIN_API.md`) or with SQL, for example:
 
 ```sql
 INSERT INTO bank_accounts (bank_name, account_holder_name, account_number, instructions)
@@ -119,12 +119,37 @@ exists.
 ## Administrative verification
 
 Task 7 added admin authentication and protected admin endpoints. Manual
-payments are reviewed through `/api/admin/payments/...` (see `ADMIN_API.md`).
+payments are reviewed through `/api/admin/payments/...` and through the
+Orders page of the admin dashboard (see `ADMIN_API.md`).
 `approveManualPayment(paymentId, adminId, context)` and
 `rejectManualPayment(paymentId, reason, adminId, context)` in
 `src/services/paymentService.js` record the administrator, timestamp and
 rejection reason, and write an audit log entry. Approval still uses the same
 atomic transaction (payment, order, inventory) and reconciliation issue flow.
+
+The seller's order management endpoints expose each payment on an order:
+
+- `GET /api/admin/orders/:orderId` and
+  `GET /api/admin/orders/:orderId/payments` show payment method, status,
+  transaction reference, bank name, receipt metadata, reviewer, timestamp and
+  payment verification history. Private receipt storage keys are never
+  returned.
+- `GET /api/admin/payments/:id/receipt` returns the receipt image only to an
+authenticated admin session and records `payment.receipt_view`.
+- `POST /api/admin/payments/:id/approve` marks a bank transfer `paid` only
+  after a receipt is uploaded. The order becomes `confirmed` and a
+  `pending -> confirmed` row is added to `order_status_history`. For orders
+  with `stock_reserved = TRUE`, stock is not deducted again; legacy unreserved
+  orders keep the old revalidate-and-deduct path.
+- `POST /api/admin/payments/:id/reject` requires a reason (2 to 500
+  characters), sets the payment to `rejected` and stores the rejection reason.
+  The order status and inventory are not changed. The customer can see the
+  reason and can submit a new payment for the same unpaid order.
+
+A customer receipt upload never marks a payment or order as paid. Only an
+authorized admin approval or a verified online gateway webhook can do that.
+Receipt files stay outside the public dashboard folder and are never served
+by a public URL.
 
 ## Customer endpoints
 

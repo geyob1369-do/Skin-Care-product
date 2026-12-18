@@ -36,6 +36,12 @@ import {
   updateAdminProductHandler,
 } from '../controllers/adminProductController.js';
 import { getAdminDashboardSummaryHandler } from '../controllers/adminDashboardController.js';
+import {
+  getAdminOrderHandler,
+  getAdminOrderPaymentsHandler,
+  listAdminOrdersHandler,
+  updateAdminOrderStatusHandler,
+} from '../controllers/adminOrderController.js';
 
 const router = Router();
 
@@ -62,6 +68,12 @@ router.get('/payments/:id', getAdminPaymentHandler);
 router.get('/payments/:id/receipt', getAdminReceiptHandler);
 router.post('/payments/:id/approve', approveAdminPaymentHandler);
 router.post('/payments/:id/reject', rejectAdminPaymentHandler);
+
+// Orders and fulfilment.
+router.get('/orders', listAdminOrdersHandler);
+router.get('/orders/:orderId/payments', getAdminOrderPaymentsHandler);
+router.get('/orders/:orderId', getAdminOrderHandler);
+router.patch('/orders/:orderId/status', updateAdminOrderStatusHandler);
 
 // Payment reconciliation issues.
 router.get('/reconciliation-issues', listReconciliationIssuesHandler);

@@ -2687,6 +2687,138 @@ a {
   }
 }
 
+/* --------------------------------------------------------------------------
+   Order management
+   -------------------------------------------------------------------------- */
+
+.kpi-card--link {
+  transition: border-color var(--transition), box-shadow var(--transition), transform var(--transition);
+}
+
+.kpi-card--link:hover {
+  border-color: var(--sage);
+  box-shadow: var(--shadow-sm);
+  transform: translateY(-1px);
+}
+
+.kpi-card--link:focus-visible {
+  outline: 2px solid var(--terracotta);
+  outline-offset: 2px;
+}
+
+.dashboard-order-link {
+  color: var(--forest);
+}
+
+.dashboard-order-link:hover {
+  color: var(--terracotta-dark);
+  text-decoration: underline;
+}
+
+.order-toolbar {
+  align-items: flex-end;
+}
+
+.toolbar__filter--date {
+  flex: 0 1 168px;
+  min-width: 150px;
+}
+
+.toolbar__filter--sort {
+  flex: 0 1 160px;
+}
+
+.order-detail-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.order-detail-head .card__subtitle {
+  margin-top: 6px;
+}
+
+.order-detail-actions {
+  justify-content: flex-end;
+}
+
+.payment-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.payment-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-soft);
+}
+
+.payment-card__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.payment-card__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.payment-card__note {
+  font-size: 0.8rem;
+}
+
+.receipt-slot:empty {
+  display: none;
+}
+
+.timeline-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.timeline-list__item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 11px 13px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-soft);
+}
+
+@media (max-width: 640px) {
+  .order-detail-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  .payment-card__head {
+    flex-direction: column;
+  }
+
+  .payment-card__actions .btn {
+    flex: 1 1 auto;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
