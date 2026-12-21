@@ -26,6 +26,29 @@ Required environment variables: `PORT`, `DB_HOST`, `DB_PORT`, `DB_NAME`,
 `DELIVERY_FEE` (default `100` ETB). Payment and admin variables are listed in
 `PAYMENTS.md` and `ADMIN_API.md`.
 
+## Android app integration
+
+The Android app (`app/`, Kotlin + Jetpack Compose) uses the customer endpoints
+documented below: `POST /api/auth/register`, `POST /api/auth/login`,
+`GET /api/users/me`, `GET /api/categories`, `GET /api/products`,
+`GET /api/products/featured`, `GET /api/products/:id`, the cart endpoints,
+`POST /api/orders/checkout`, `GET /api/orders`, `GET /api/orders/:orderId` and
+`POST /api/orders/:orderId/cancel`.
+
+- Emulator: the app's default base URL is `http://10.0.2.2:5000/`, which maps
+  to the host machine. Start the backend with `cd backend && npm start`.
+- Physical device: phone and computer must be on the same Wi-Fi network. Build
+  the app with the computer's LAN IP:
+  `./gradlew :app:assembleDebug -PapiBaseUrl=http://<host-lan-ip>:5000/`.
+  The default `app.listen(config.port)` accepts connections on all interfaces in
+  a normal Node.js setup; allow inbound TCP port 5000 in the host firewall
+  (Windows Defender Firewall: allow Node.js on a private network).
+- USB-connected device alternative (also works if the backend is bound to
+  loopback only): run `adb reverse tcp:5000 tcp:5000` and build with
+  `-PapiBaseUrl=http://127.0.0.1:5000/`.
+- Do not put `JWT_SECRET` or other backend secrets in the Android app. The app
+  only stores the customer's own JWT in encrypted app-private storage.
+
 ## Conventions
 
 - Customer routes require `Authorization: Bearer <customer-jwt>`.

@@ -18,10 +18,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MailOutline
@@ -37,6 +37,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -51,102 +52,70 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.localskincare.core.LocalSkincareSpacing
-import com.localskincare.data.mock.mockCustomerProfile
+import com.localskincare.data.repository.SessionState
 import com.localskincare.models.CustomerProfile
+import com.localskincare.ui.components.LoadingStateCard
 import com.localskincare.ui.components.ScreenFrame
 import com.localskincare.ui.components.ScreenHeader
+import com.localskincare.ui.formatting.formatDate
 import kotlinx.coroutines.launch
 
 @Composable
 fun ProfileScreen(
+    sessionViewModel: SessionViewModel,
     onOpenOrders: () -> Unit,
 ) {
-    val profile: CustomerProfile = mockCustomerProfile
+    val session by sessionViewModel.session.collectAsState()
+    val form by sessionViewModel.form.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
     var showLogoutDialog by rememberSaveable { mutableStateOf(false) }
 
-    val showComingSoon: (String) -> Unit = { feature ->
-        coroutineScope.launch {
-            snackbarHostState.showSnackbar("$feature will be available soon.")
-        }
+    val showMessage: (String) -> Unit = { message ->
+        coroutineScope.launch { snackbarHostState.showSnackbar(message) }
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        ScreenFrame {
-            ScreenHeader(
-                eyebrow = "YOUR ACCOUNT",
-                title = "Your profile",
-                description = "Your details, your orders and the help you need.",
-            )
-            ProfileHeaderCard(
-                profile = profile,
-                onEditProfile = { showComingSoon("Editing your profile") },
-            )
-            SectionLabel(text = "ACCOUNT")
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(24.dp),
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-            ) {
-                Column {
-                    AccountOptionRow(
-                        icon = Icons.AutoMirrored.Filled.List,
-                        title = "My Orders",
-                        subtitle = "Track and revisit your purchases",
-                        onClick = onOpenOrders,
+        when (val current = session) {
+            SessionState.Restoring -> {
+                ScreenFrame {
+                    ScreenHeader(
+                        eyebrow = "YOUR ACCOUNT",
+                        title = "Your profile",
+                        description = "Checking your session...",
                     )
-                    RowDivider()
-                    AccountOptionRow(
-                        icon = Icons.Filled.LocationOn,
-                        title = "Delivery Addresses",
-                        subtitle = "Saved addresses arrive with your account",
-                        onClick = { showComingSoon("Saved addresses") },
-                    )
-                    RowDivider()
-                    AccountOptionRow(
-                        icon = Icons.Filled.Lock,
-                        title = "Payment Methods",
-                        subtitle = "Pay on delivery for now",
-                        onClick = { showComingSoon("Saved payment methods") },
-                    )
-                    RowDivider()
-                    AccountOptionRow(
-                        icon = Icons.Filled.Phone,
-                        title = "Help & Support",
-                        subtitle = "We reply within one working day",
-                        onClick = { showComingSoon("Live support") },
-                    )
-                    RowDivider()
-                    AccountOptionRow(
-                        icon = Icons.Filled.Info,
-                        title = "About Us",
-                        subtitle = "Made in Ethiopia, for Ethiopian skin",
-                        onClick = {
-                            coroutineScope.launch {
-                                snackbarHostState.showSnackbar(
-                                    "Luma Skin Care · Ethiopia · Version 1.0",
-                                )
-                            }
-                        },
-                    )
-                    RowDivider()
-                    AccountOptionRow(
-                        icon = Icons.AutoMirrored.Filled.ExitToApp,
-                        title = "Logout",
-                        subtitle = null,
-                        onClick = { showLogoutDialog = true },
-                        tint = MaterialTheme.colorScheme.tertiary,
-                        showChevron = false,
-                    )
+                    LoadingStateCard("Loading your account...")
                 }
             }
-            Text(
-                text = "Orders, addresses, payment and support are previews until accounts go live. Your details stay on this device.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            is SessionState.SignedOut -> {
+                AuthScreen(
+                    form = form,
+                    notice = current.notice,
+                    onModeChange = sessionViewModel::setMode,
+                    onFullNameChange = sessionViewModel::onFullNameChange,
+                    onEmailChange = sessionViewModel::onEmailChange,
+                    onPhoneChange = sessionViewModel::onPhoneChange,
+                    onPasswordChange = sessionViewModel::onPasswordChange,
+                    onConfirmPasswordChange = sessionViewModel::onConfirmPasswordChange,
+                    onSubmit = sessionViewModel::submit,
+                )
+            }
+            is SessionState.SignedIn -> {
+                ProfileContent(
+                    profile = current.customer,
+                    onOpenOrders = onOpenOrders,
+                    onEditProfile = {
+                        showMessage("Editing your profile will be available soon.")
+                    },
+                    onComingSoon = { feature ->
+                        showMessage("$feature will be available soon.")
+                    },
+                    onAbout = {
+                        showMessage("Luma Skin Care · Ethiopia · Version 1.0")
+                    },
+                    onLogout = { showLogoutDialog = true },
+                )
+            }
         }
         SnackbarHost(
             hostState = snackbarHostState,
@@ -162,23 +131,116 @@ fun ProfileScreen(
             containerColor = MaterialTheme.colorScheme.surface,
             title = {
                 Text(
-                    text = "Logout is not ready yet",
+                    text = "Log out?",
                     style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
             },
             text = {
                 Text(
-                    text = "There is no sign-in yet, so you stay signed in. Accounts arrive in a later update.",
+                    text = "You can sign in again at any time. Your bag stays saved to your account.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             },
             confirmButton = {
-                TextButton(onClick = { showLogoutDialog = false }) {
-                    Text("Got it", color = MaterialTheme.colorScheme.primary)
+                TextButton(
+                    onClick = {
+                        showLogoutDialog = false
+                        sessionViewModel.logout()
+                    },
+                ) {
+                    Text("Log out", color = MaterialTheme.colorScheme.primary)
                 }
             },
+            dismissButton = {
+                TextButton(onClick = { showLogoutDialog = false }) {
+                    Text(
+                        text = "Stay signed in",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun ProfileContent(
+    profile: CustomerProfile,
+    onOpenOrders: () -> Unit,
+    onEditProfile: () -> Unit,
+    onComingSoon: (String) -> Unit,
+    onAbout: () -> Unit,
+    onLogout: () -> Unit,
+) {
+    ScreenFrame {
+        ScreenHeader(
+            eyebrow = "YOUR ACCOUNT",
+            title = "Your profile",
+            description = "Your details, your orders and the help you need.",
+        )
+        ProfileHeaderCard(
+            profile = profile,
+            onEditProfile = onEditProfile,
+        )
+        SectionLabel(text = "ACCOUNT")
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(24.dp),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        ) {
+            Column {
+                AccountOptionRow(
+                    icon = Icons.AutoMirrored.Filled.List,
+                    title = "My Orders",
+                    subtitle = "Track and revisit your purchases",
+                    onClick = onOpenOrders,
+                )
+                RowDivider()
+                AccountOptionRow(
+                    icon = Icons.Filled.LocationOn,
+                    title = "Delivery Addresses",
+                    subtitle = "Saved addresses arrive with your account",
+                    onClick = { onComingSoon("Saved addresses") },
+                )
+                RowDivider()
+                AccountOptionRow(
+                    icon = Icons.Filled.Lock,
+                    title = "Payment Methods",
+                    subtitle = "Bank transfer and online payment",
+                    onClick = { onComingSoon("Saved payment methods") },
+                )
+                RowDivider()
+                AccountOptionRow(
+                    icon = Icons.Filled.Phone,
+                    title = "Help & Support",
+                    subtitle = "We reply within one working day",
+                    onClick = { onComingSoon("Live support") },
+                )
+                RowDivider()
+                AccountOptionRow(
+                    icon = Icons.Filled.Info,
+                    title = "About Us",
+                    subtitle = "Made in Ethiopia, for Ethiopian skin",
+                    onClick = onAbout,
+                )
+                RowDivider()
+                AccountOptionRow(
+                    icon = Icons.AutoMirrored.Filled.ExitToApp,
+                    title = "Logout",
+                    subtitle = null,
+                    onClick = onLogout,
+                    tint = MaterialTheme.colorScheme.tertiary,
+                    showChevron = false,
+                )
+            }
+        }
+        Text(
+            text = "Your account and bag are synced with Luma Skin Care.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
@@ -188,6 +250,11 @@ private fun ProfileHeaderCard(
     profile: CustomerProfile,
     onEditProfile: () -> Unit,
 ) {
+    val memberLine = profile.createdAt
+        ?.takeIf { it.isNotBlank() }
+        ?.let { "Member since ${formatDate(it, "MMMM yyyy")}" }
+        ?: "Luma Skin Care member"
+
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
@@ -226,14 +293,7 @@ private fun ProfileHeaderCard(
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        text = profile.location,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        text = "Member since ${profile.memberSince}",
+                        text = memberLine,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
@@ -247,7 +307,7 @@ private fun ProfileHeaderCard(
             )
             ContactRow(
                 icon = Icons.Filled.Phone,
-                text = profile.phoneNumber,
+                text = profile.phone?.takeIf { it.isNotBlank() } ?: "No phone number saved",
             )
             OutlinedButton(
                 onClick = onEditProfile,

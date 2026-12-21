@@ -1,12 +1,15 @@
 package com.localskincare.models
 
-/** Local profile details. No account or server connection exists yet. */
+import kotlinx.serialization.Serializable
+
+/** The signed-in customer, using the fields returned by the backend. */
+@Serializable
 data class CustomerProfile(
+    val id: Int,
     val fullName: String,
     val email: String,
-    val phoneNumber: String,
-    val location: String,
-    val memberSince: String,
+    val phone: String? = null,
+    val createdAt: String? = null,
 ) {
     val initials: String
         get() = fullName
@@ -14,4 +17,5 @@ data class CustomerProfile(
             .filter { it.isNotBlank() }
             .take(2)
             .joinToString("") { part -> part.first().uppercase() }
+            .ifBlank { "LS" }
 }

@@ -14,6 +14,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -40,6 +41,7 @@ fun ProductCard(
     onClick: () -> Unit,
     onAddToCart: () -> Unit,
     modifier: Modifier = Modifier,
+    isAdding: Boolean = false,
 ) {
     Surface(
         onClick = onClick,
@@ -64,7 +66,11 @@ fun ProductCard(
                     shape = RoundedCornerShape(18.dp),
                     showLoadingIndicator = false,
                 )
-                val badge = product.badge ?: if (product.availableQuantity <= 0) "SOLD OUT" else null
+                val badge = when {
+                    !product.isPurchasable -> "SOLD OUT"
+                    product.availableQuantity <= 3 -> "LOW STOCK"
+                    else -> null
+                }
                 if (badge != null) {
                     Surface(
                         modifier = Modifier
@@ -107,7 +113,7 @@ fun ProductCard(
                             modifier = Modifier.size(13.dp),
                         )
                         Text(
-                            text = product.rating.toString(),
+                            text = String.format(Locale.US, "%.1f", product.rating),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -130,13 +136,13 @@ fun ProductCard(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = if (product.availableQuantity > 0) {
+                    text = if (product.isPurchasable) {
                         "In stock · ${product.availableQuantity} available"
                     } else {
                         "Currently unavailable"
                     },
                     style = MaterialTheme.typography.labelSmall,
-                    color = if (product.availableQuantity > 0) {
+                    color = if (product.isPurchasable) {
                         MaterialTheme.colorScheme.onSurfaceVariant
                     } else {
                         MaterialTheme.colorScheme.tertiary
@@ -162,14 +168,24 @@ fun ProductCard(
                     ) {
                         IconButton(
                             onClick = onAddToCart,
-                            enabled = product.availableQuantity > cartQuantity,
+                            enabled = product.isPurchasable &&
+                                product.availableQuantity > cartQuantity &&
+                                !isAdding,
                             modifier = Modifier.size(36.dp),
                         ) {
-                            Icon(
-                                imageVector = Icons.Filled.Add,
-                                contentDescription = "Add ${product.name} to bag",
-                                tint = MaterialTheme.colorScheme.onPrimary,
-                            )
+                            if (isAdding) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(16.dp),
+                                    color = MaterialTheme.colorScheme.onPrimary,
+                                    strokeWidth = 2.dp,
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Filled.Add,
+                                    contentDescription = "Add ${product.name} to bag",
+                                    tint = MaterialTheme.colorScheme.onPrimary,
+                                )
+                            }
                         }
                     }
                 }

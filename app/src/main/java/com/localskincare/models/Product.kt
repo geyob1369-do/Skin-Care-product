@@ -1,20 +1,23 @@
 package com.localskincare.models
 
+/** A product from the backend catalog. */
 data class Product(
-    val id: String,
+    val id: Int,
+    val slug: String,
     val name: String,
     val description: String,
+    val categoryId: Int,
     val category: String,
-    val priceEtb: Int,
+    val priceEtb: Double,
     val rating: Float,
-    val reviewCount: Int,
-    val imageUrl: String,
+    val imageUrl: String?,
     val imageTone: ProductImageTone,
-    val badge: String? = null,
-    val isBestSeller: Boolean = false,
-    val availableQuantity: Int = 12,
-    val longDescription: String = description,
-)
+    val availableQuantity: Int,
+    val isAvailable: Boolean = true,
+) {
+    val isPurchasable: Boolean
+        get() = isAvailable && availableQuantity > 0
+}
 
 enum class ProductImageTone {
     Sage,

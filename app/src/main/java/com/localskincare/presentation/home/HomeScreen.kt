@@ -6,66 +6,52 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.localskincare.core.LocalSkincareSpacing
-import com.localskincare.data.mock.bestSellingProducts
-import com.localskincare.data.mock.featuredProducts
-import com.localskincare.data.mock.mockProductCatalog
-import com.localskincare.data.mock.skincareCategories
-import com.localskincare.data.mock.homePromoImageUrl
 import com.localskincare.models.Product
 import com.localskincare.models.SkincareCategory
-import com.localskincare.presentation.cart.CartState
+import com.localskincare.presentation.cart.CartViewModel
+import com.localskincare.presentation.catalog.CatalogViewModel
 import com.localskincare.presentation.home.components.HomeCategorySection
 import com.localskincare.presentation.home.components.HomeGreeting
 import com.localskincare.presentation.home.components.HomeHeader
 import com.localskincare.presentation.home.components.HomeProductSection
 import com.localskincare.presentation.home.components.HomePromoBanner
+import com.localskincare.presentation.home.components.HomePromoImageUrl
 import com.localskincare.presentation.home.components.HomeSearchField
+import com.localskincare.ui.components.ErrorStateCard
+import com.localskincare.ui.components.LoadingStateCard
 import com.localskincare.ui.components.ScreenFrame
-import kotlinx.coroutines.launch
+import com.localskincare.ui.components.SnackbarMessages
 
 @Composable
 fun HomeScreen(
-    cartState: CartState,
+    viewModel: CatalogViewModel,
+    cartViewModel: CartViewModel,
     onBrowseCategories: () -> Unit,
     onOpenCart: () -> Unit,
     onOpenProduct: (Product) -> Unit,
     onOpenCategory: (SkincareCategory) -> Unit,
 ) {
-    var searchQuery by rememberSaveable { mutableStateOf("") }
+    val homeState by viewModel.homeState.collectAsState()
+    val searchState by viewModel.searchState.collectAsState()
+    val cartState by cartViewModel.state.collectAsState()
+    val pendingProductIds by cartViewModel.pendingProductIds.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
-    val coroutineScope = rememberCoroutineScope()
-    val matchingProducts = remember(searchQuery) {
-        if (searchQuery.isBlank()) {
-            featuredProducts
-        } else {
-            mockProductCatalog.filter { it.name.contains(searchQuery.trim(), ignoreCase = true) }
-        }
+
+    LaunchedEffect(Unit) { viewModel.loadHome() }
+    SnackbarMessages(messages = cartViewModel.messages, snackbarHostState = snackbarHostState)
+
+    val cartQuantities = remember(cartState.cart.items) {
+        cartState.cart.items.associate { it.productId to it.quantity }
     }
-    val matchingBestSellers = remember(searchQuery) {
-        bestSellingProducts.filter { it.name.contains(searchQuery.trim(), ignoreCase = true) }
-    }
-    val addToCart: (Product) -> Unit = { product ->
-        val currentQuantity = cartState.quantityOf(product.id)
-        cartState.add(product)
-        coroutineScope.launch {
-            val message = if (cartState.quantityOf(product.id) > currentQuantity) {
-                "${product.name} added to your bag"
-            } else {
-                "All available ${product.name.lowercase()} are already in your bag"
-            }
-            snackbarHostState.showSnackbar(message)
-        }
-    }
+    val addToCart: (Product) -> Unit = { product -> cartViewModel.addToCart(product) }
 
     Box(modifier = Modifier.fillMaxSize()) {
         ScreenFrame {
@@ -75,43 +61,92 @@ fun HomeScreen(
             )
             HomeGreeting()
             HomeSearchField(
-                query = searchQuery,
-                onQueryChange = { searchQuery = it },
+                query = searchState.query,
+                onQueryChange = viewModel::onSearchQueryChange,
             )
             HomePromoBanner(
-                imageUrl = homePromoImageUrl,
+                imageUrl = HomePromoImageUrl,
                 onShopNow = onBrowseCategories,
             )
-            HomeCategorySection(
-                categories = skincareCategories,
-                onCategorySelected = onOpenCategory,
-            )
-            HomeProductSection(
-                eyebrow = if (searchQuery.isBlank()) "CURATED FOR YOUR RITUAL" else "MATCHING YOUR SEARCH",
-                title = if (searchQuery.isBlank()) "Featured products" else "Search results",
-                products = matchingProducts,
-                cartState = cartState,
-                onProductClick = onOpenProduct,
-                onAddToCart = addToCart,
-            )
-            if (searchQuery.isBlank()) {
+
+            if (searchState.query.isNotBlank()) {
+                when {
+                    searchState.isSearching && searchState.results.isEmpty() -> {
+                        HomeProductSection(
+                            eyebrow = "MATCHING YOUR SEARCH",
+                            title = "Search results",
+                            products = emptyList(),
+                            cartQuantities = cartQuantities,
+                            pendingProductIds = pendingProductIds,
+                            onProductClick = onOpenProduct,
+                            onAddToCart = addToCart,
+                            isSearching = true,
+                        )
+                        LoadingStateCard("Searching products...")
+                    }
+                    searchState.error != null -> {
+                        HomeProductSection(
+                            eyebrow = "MATCHING YOUR SEARCH",
+                            title = "Search results",
+                            products = emptyList(),
+                            cartQuantities = cartQuantities,
+                            pendingProductIds = pendingProductIds,
+                            onProductClick = onOpenProduct,
+                            onAddToCart = addToCart,
+                            isSearching = false,
+                        )
+                        ErrorStateCard(
+                            message = searchState.error.orEmpty(),
+                            onRetry = viewModel::retrySearch,
+                        )
+                    }
+                    else -> HomeProductSection(
+                        eyebrow = "MATCHING YOUR SEARCH",
+                        title = "Search results",
+                        products = searchState.results,
+                        cartQuantities = cartQuantities,
+                        pendingProductIds = pendingProductIds,
+                        onProductClick = onOpenProduct,
+                        onAddToCart = addToCart,
+                        emptyMessage = "No products match that search. Try another name.",
+                        isSearching = searchState.isSearching,
+                    )
+                }
+            } else if (homeState.isLoading && homeState.featured.isEmpty()) {
+                LoadingStateCard("Loading products...")
+            } else if (homeState.error != null && homeState.featured.isEmpty()) {
+                ErrorStateCard(
+                    message = homeState.error.orEmpty(),
+                    onRetry = viewModel::loadHome,
+                )
+            } else {
+                if (homeState.categories.isNotEmpty()) {
+                    HomeCategorySection(
+                        categories = homeState.categories,
+                        onCategorySelected = onOpenCategory,
+                    )
+                }
                 HomeProductSection(
-                    eyebrow = "LOVED BY OUR COMMUNITY",
-                    title = "Best sellers",
-                    products = bestSellingProducts,
-                    cartState = cartState,
+                    eyebrow = "CURATED FOR YOUR RITUAL",
+                    title = "Featured products",
+                    products = homeState.featured,
+                    cartQuantities = cartQuantities,
+                    pendingProductIds = pendingProductIds,
                     onProductClick = onOpenProduct,
                     onAddToCart = addToCart,
+                    emptyMessage = "Products are coming soon.",
                 )
-            } else if (matchingBestSellers.isNotEmpty()) {
-                HomeProductSection(
-                    eyebrow = "LOVED BY OUR COMMUNITY",
-                    title = "Best sellers",
-                    products = matchingBestSellers,
-                    cartState = cartState,
-                    onProductClick = onOpenProduct,
-                    onAddToCart = addToCart,
-                )
+                if (homeState.bestSellers.isNotEmpty()) {
+                    HomeProductSection(
+                        eyebrow = "LOVED BY OUR COMMUNITY",
+                        title = "Best sellers",
+                        products = homeState.bestSellers,
+                        cartQuantities = cartQuantities,
+                        pendingProductIds = pendingProductIds,
+                        onProductClick = onOpenProduct,
+                        onAddToCart = addToCart,
+                    )
+                }
             }
         }
         SnackbarHost(

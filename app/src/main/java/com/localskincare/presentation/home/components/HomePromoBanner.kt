@@ -25,6 +25,10 @@ import androidx.compose.ui.unit.dp
 import com.localskincare.core.LocalSkincareSpacing
 import com.localskincare.ui.components.SkincareRemoteImage
 
+/** Static campaign artwork for the home banner (not product data). */
+const val HomePromoImageUrl =
+    "https://images.pexels.com/photos/7817511/pexels-photo-7817511.png?cs=srgb&dl=pexels-elena-druzhinina-54874780-7817511.jpg&fm=jpg"
+
 @Composable
 fun HomePromoBanner(
     imageUrl: String?,
