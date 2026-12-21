@@ -18,9 +18,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -38,6 +41,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import com.localskincare.core.LocalSkincareSpacing
 import com.localskincare.data.repository.SessionState
 import com.localskincare.ui.components.EmptyStateCard
@@ -55,6 +60,7 @@ fun OrderDetailsScreen(
     viewModel: OrderDetailsViewModel,
     onBack: () -> Unit,
     onSignIn: () -> Unit,
+    onPayOrder: () -> Unit,
 ) {
     val session by viewModel.session.collectAsState()
     val state by viewModel.state.collectAsState()
@@ -63,6 +69,9 @@ fun OrderDetailsScreen(
     var showCancelDialog by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(orderId, isSignedIn) {
+        if (isSignedIn) viewModel.loadOrder(orderId)
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         if (isSignedIn) viewModel.loadOrder(orderId)
     }
     SnackbarMessages(messages = viewModel.messages, snackbarHostState = snackbarHostState)
@@ -125,7 +134,22 @@ fun OrderDetailsScreen(
             }
             state.order != null -> {
                 val order = state.order ?: return@Box
-                val canCancel = order.status == "pending" || order.status == "pending_payment"
+                val latestPayment = order.payment ?: order.payments.firstOrNull()
+                val canCancel = order.canCancel ||
+                    (
+                        (order.status == "pending" || order.status == "pending_payment") &&
+                            (
+                                latestPayment == null ||
+                                    latestPayment.status !in setOf(
+                                        "pending",
+                                        "submitted",
+                                        "under_review",
+                                        "paid",
+                                    )
+                                )
+                        )
+                val needsReceipt = latestPayment?.needsReceipt == true
+                val underReview = latestPayment?.isUnderReview == true
                 ScreenFrame {
                     BackButton(onBack)
                     ScreenHeader(
@@ -151,12 +175,47 @@ fun OrderDetailsScreen(
                             }
                         }
                     }
-                    if (canCancel) {
+                    if (order.canPay) {
+                        Button(
+                            onClick = onPayOrder,
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(16.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.primary,
+                            ),
+                        ) {
+                            Text(
+                                text = if (latestPayment?.status == "rejected" || latestPayment?.status == "failed") {
+                                    "Try payment again"
+                                } else {
+                                    "Pay for this order"
+                                },
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                        }
                         Text(
-                            text = "Your order is saved as pending payment. Payment options are not available in the app yet.",
+                            text = "Choose simulated online payment (academic demo) or manual bank transfer with receipt upload.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                    } else if (needsReceipt || underReview) {
+                        OutlinedButton(
+                            onClick = onPayOrder,
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(16.dp),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                contentColor = MaterialTheme.colorScheme.primary,
+                            ),
+                        ) {
+                            Text(
+                                text = if (needsReceipt) {
+                                    "Upload transfer receipt"
+                                } else {
+                                    "View payment status"
+                                },
+                            )
+                        }
                     }
                     if (order.cancelledAt != null) {
                         Text(
@@ -164,6 +223,54 @@ fun OrderDetailsScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                    }
+
+                    if (latestPayment != null) {
+                        SectionCard(title = "PAYMENT") {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = if (latestPayment.simulated || latestPayment.provider == "simulated") {
+                                        "SIMULATED PAYMENT (DEMO)"
+                                    } else {
+                                        paymentMethodLabel(latestPayment.paymentMethod)
+                                    },
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                OrderStatusBadge(status = latestPayment.status)
+                            }
+                            DetailLine(label = "Amount", value = formatEtb(latestPayment.amount))
+                            latestPayment.bankName?.takeIf { it.isNotBlank() }?.let {
+                                DetailLine(label = "Bank", value = it)
+                            }
+                            latestPayment.transactionReference?.takeIf { it.isNotBlank() }?.let {
+                                DetailLine(label = "Reference", value = it)
+                            }
+                            if (latestPayment.isBankTransfer) {
+                                DetailLine(
+                                    label = "Receipt",
+                                    value = if (latestPayment.hasReceipt) "Uploaded" else "Not uploaded yet",
+                                )
+                            }
+                            latestPayment.rejectionReason?.takeIf { it.isNotBlank() }?.let { reason ->
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = MaterialTheme.colorScheme.errorContainer,
+                                ) {
+                                    Text(
+                                        text = "Rejection reason: $reason",
+                                        modifier = Modifier.padding(10.dp),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onErrorContainer,
+                                    )
+                                }
+                            }
+                        }
                     }
 
                     SectionCard(title = "ITEMS") {
@@ -230,6 +337,41 @@ fun OrderDetailsScreen(
                             value = formatEtb(order.total),
                             emphasize = true,
                         )
+                    }
+
+                    if (order.statusHistory.isNotEmpty()) {
+                        SectionCard(title = "ORDER TIMELINE") {
+                            order.statusHistory.forEachIndexed { index, event ->
+                                if (index > 0) CardDivider()
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Text(
+                                            text = orderStatusLabel(event.toStatus),
+                                            style = MaterialTheme.typography.titleSmall,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                        )
+                                        event.createdAt?.takeIf { it.isNotBlank() }?.let { ts ->
+                                            Text(
+                                                text = formatDateTime(ts),
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
+                                    }
+                                    event.reason?.takeIf { it.isNotBlank() }?.let { reason ->
+                                        Text(
+                                            text = reason,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }

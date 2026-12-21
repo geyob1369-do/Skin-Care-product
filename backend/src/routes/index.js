@@ -8,6 +8,7 @@ import orderRoutes from './orderRoutes.js';
 import paymentRoutes from './paymentRoutes.js';
 import productRoutes from './productRoutes.js';
 import userRoutes from './userRoutes.js';
+import { getProductImageHandler } from '../controllers/productImageController.js';
 
 const router = Router();
 
@@ -19,6 +20,10 @@ router.use('/api/orders', orderRoutes);
 router.use('/api/payments', paymentRoutes);
 router.use('/api/products', productRoutes);
 router.use('/api/users', userRoutes);
+
+// Public read-only product images (uploaded by admins). Only generated file
+// names are served; private payment receipts are never available here.
+router.get('/api/product-images/:filename', getProductImageHandler);
 
 router.get('/', (req, res) => {
   res.json({

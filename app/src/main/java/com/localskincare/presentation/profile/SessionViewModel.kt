@@ -20,6 +20,15 @@ enum class AuthMode { SignIn, Register }
 
 enum class AuthField { FullName, Email, Phone, Password, ConfirmPassword }
 
+enum class ProfileField { FullName, Phone }
+
+data class ProfileEditState(
+    val isSaving: Boolean = false,
+    val saved: Boolean = false,
+    val error: String? = null,
+    val fieldErrors: Map<ProfileField, String> = emptyMap(),
+)
+
 data class AuthFormState(
     val mode: AuthMode = AuthMode.SignIn,
     val fullName: String = "",
@@ -37,6 +46,60 @@ class SessionViewModel(private val authRepository: AuthRepository) : ViewModel()
 
     private val _form = MutableStateFlow(AuthFormState())
     val form: StateFlow<AuthFormState> = _form.asStateFlow()
+
+    private val _profileEdit = MutableStateFlow(ProfileEditState())
+    val profileEdit: StateFlow<ProfileEditState> = _profileEdit.asStateFlow()
+
+    fun resetProfileEdit() {
+        _profileEdit.value = ProfileEditState()
+    }
+
+    fun consumeProfileSaved() {
+        _profileEdit.update { it.copy(saved = false) }
+    }
+
+    fun onProfileFieldErrorCleared(field: ProfileField) {
+        _profileEdit.update {
+            it.copy(fieldErrors = it.fieldErrors - field, error = null)
+        }
+    }
+
+    /** Saves the edited name and phone number to the backend. */
+    fun saveProfile(fullName: String, phone: String) {
+        val current = _profileEdit.value
+        if (current.isSaving) return
+
+        val errors = mutableMapOf<ProfileField, String>()
+        val name = fullName.trim()
+        if (name.length < 2 || name.length > 150) {
+            errors[ProfileField.FullName] = "Full name must be 2 to 150 characters."
+        }
+        val cleanedPhone = phone.trim()
+        if (cleanedPhone.isNotEmpty() && !FormValidation.isValidPhone(cleanedPhone)) {
+            errors[ProfileField.Phone] = "Enter a valid phone number (7 to 15 digits)."
+        }
+        if (errors.isNotEmpty()) {
+            _profileEdit.update { it.copy(fieldErrors = errors, error = null) }
+            return
+        }
+
+        _profileEdit.value = ProfileEditState(isSaving = true)
+        viewModelScope.launch {
+            try {
+                authRepository.updateProfile(
+                    fullName = name,
+                    phone = cleanedPhone.takeIf { it.isNotEmpty() },
+                )
+                _profileEdit.value = ProfileEditState(saved = true)
+            } catch (err: ApiException) {
+                _profileEdit.value = ProfileEditState(error = err.message)
+            } catch (_: Exception) {
+                _profileEdit.value = ProfileEditState(
+                    error = "Could not save your profile. Please try again.",
+                )
+            }
+        }
+    }
 
     fun setMode(mode: AuthMode) {
         if (_form.value.mode == mode) return

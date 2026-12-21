@@ -16,6 +16,7 @@ import { parseBooleanQuery } from '../utils/adminValidation.js';
 import {
   adjustAdminProductStock,
   createAdminProduct,
+  deleteAdminProduct,
   getAdminProductById,
   listAdminProducts,
   listInventoryAdjustments,
@@ -150,6 +151,12 @@ export async function updateAdminProductHandler(req, res) {
   const result = await updateAdminProduct(id, updates, req.admin.id, {
     ipAddress: req.ip,
   });
+  res.status(200).json(result);
+}
+
+export async function deleteAdminProductHandler(req, res) {
+  const id = parseId(req.params.id, 'product id');
+  const result = await deleteAdminProduct(id, req.admin.id, { ipAddress: req.ip });
   res.status(200).json(result);
 }
 

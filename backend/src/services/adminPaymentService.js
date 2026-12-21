@@ -49,6 +49,7 @@ function formatAdminPayment(row) {
     transactionReference: row.transaction_reference ?? null,
     gatewayTransactionId: row.gateway_transaction_id ?? null,
     provider: row.provider ?? null,
+    simulated: row.provider === 'simulated',
     bankName: row.bank_name ?? null,
     hasReceipt: Boolean(row.has_receipt),
     receiptUploadedAt: row.receipt_uploaded_at ?? null,
@@ -125,6 +126,137 @@ export async function listPaymentsAwaitingReview({ page, limit, status }) {
 
   return {
     payments: result.rows.map(formatAwaitingPayment),
+    pagination: {
+      page,
+      limit,
+      total,
+      totalPages: Math.ceil(total / limit),
+    },
+  };
+}
+
+function escapeLike(value) {
+  return value.replace(/[\\%_]/g, '\\$&');
+}
+
+function formatAdminPaymentListItem(row) {
+  const base = formatAdminPayment(row);
+  return {
+    ...base,
+    simulated: row.provider === 'simulated',
+    order: {
+      ...base.order,
+      orderReference: row.order_reference,
+    },
+    customer: {
+      ...base.customer,
+      phone: row.customer_phone ?? null,
+    },
+  };
+}
+
+// Lists every payment record (manual bank transfers, simulated demo payments
+// and real gateway payments) with filters for the seller dashboard.
+export async function listAdminPayments({
+  page,
+  limit,
+  status,
+  paymentMethod,
+  provider,
+  search,
+}) {
+  const conditions = [];
+  const params = [];
+  if (status) {
+    params.push(status);
+    conditions.push(`p.status = $${params.length}`);
+  }
+  if (paymentMethod) {
+    params.push(paymentMethod);
+    conditions.push(`p.payment_method = $${params.length}`);
+  }
+  if (provider) {
+    params.push(provider);
+    conditions.push(`p.provider = $${params.length}`);
+  }
+  if (search) {
+    params.push(`%${escapeLike(search)}%`);
+    const ref = params.length;
+    params.push(`%${escapeLike(search)}%`);
+    const orderRef = params.length;
+    params.push(`%${escapeLike(search)}%`);
+    const name = params.length;
+    params.push(`%${escapeLike(search)}%`);
+    const email = params.length;
+    params.push(`%${escapeLike(search)}%`);
+    const txn = params.length;
+    conditions.push(
+      `(o.order_reference ILIKE $${orderRef} ESCAPE '\\'
+        OR c.full_name ILIKE $${name} ESCAPE '\\'
+        OR c.email ILIKE $${email} ESCAPE '\\'
+        OR COALESCE(p.transaction_reference, '') ILIKE $${txn} ESCAPE '\\'
+        OR CAST(p.id AS text) = $${ref})`
+    );
+  }
+  const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+
+  const countResult = await pool.query(
+    `SELECT COUNT(*)::int AS total
+     FROM payments p
+     JOIN orders o ON o.id = p.order_id
+     JOIN customers c ON c.id = p.customer_id
+     ${whereClause}`,
+    params
+  );
+  const total = countResult.rows[0].total;
+
+  const limitParam = params.length + 1;
+  const offsetParam = params.length + 2;
+  const result = await pool.query(
+    `SELECT
+       p.id,
+       p.order_id,
+       p.customer_id,
+       p.payment_method,
+       p.status,
+       p.amount::text AS amount,
+       p.currency,
+       p.transaction_reference,
+       p.gateway_transaction_id,
+       p.provider,
+       p.bank_name,
+       (p.receipt_storage_key IS NOT NULL) AS has_receipt,
+       p.receipt_mime_type,
+       p.receipt_size_bytes,
+       p.receipt_uploaded_at,
+       p.status_message,
+       p.rejection_reason,
+       p.reviewed_at,
+       p.reviewed_by_admin_id,
+       p.verified_at,
+       p.created_at,
+       p.updated_at,
+       o.order_reference,
+       o.status AS order_status,
+       o.total_amount::text AS order_total,
+       o.created_at AS order_created_at,
+       c.full_name AS customer_name,
+       c.email AS customer_email,
+       c.phone AS customer_phone,
+       ra.full_name AS reviewed_by_name,
+       ra.email AS reviewed_by_email
+     FROM payments p
+     JOIN orders o ON o.id = p.order_id
+     JOIN customers c ON c.id = p.customer_id
+     LEFT JOIN admins ra ON ra.id = p.reviewed_by_admin_id
+     ${whereClause}
+     ORDER BY p.created_at DESC, p.id DESC
+     LIMIT $${limitParam} OFFSET $${offsetParam}`,
+    [...params, limit, (page - 1) * limit]
+  );
+
+  return {
+    payments: result.rows.map(formatAdminPaymentListItem),
     pagination: {
       page,
       limit,

@@ -46,6 +46,23 @@ function generateOrderReference() {
   return `LS-${year}${month}${day}-${random}`;
 }
 
+function formatLatestPayment(row) {
+  if (!row.latest_payment_id) return null;
+  return {
+    id: row.latest_payment_id,
+    paymentMethod: row.latest_payment_method,
+    status: row.latest_payment_status,
+    amount: centsToNumber(decimalToCents(row.latest_payment_amount)),
+    currency: row.latest_payment_currency || 'ETB',
+    transactionReference: row.latest_payment_reference ?? null,
+    provider: row.latest_payment_provider ?? null,
+    simulated: row.latest_payment_provider === 'simulated',
+    bankName: row.latest_payment_bank_name ?? null,
+    createdAt: row.latest_payment_created_at,
+    verifiedAt: row.latest_payment_verified_at ?? null,
+  };
+}
+
 function formatOrderSummary(row) {
   return {
     id: row.id,
@@ -56,6 +73,29 @@ function formatOrderSummary(row) {
     deliveryFee: centsToNumber(decimalToCents(row.delivery_fee)),
     total: centsToNumber(decimalToCents(row.total_amount)),
     createdAt: row.created_at,
+    payment: formatLatestPayment(row),
+  };
+}
+
+function formatCustomerPayment(row) {
+  return {
+    id: row.id,
+    orderId: row.order_id,
+    paymentMethod: row.payment_method,
+    status: row.status,
+    amount: centsToNumber(decimalToCents(row.amount)),
+    currency: row.currency,
+    transactionReference: row.transaction_reference ?? null,
+    provider: row.provider ?? null,
+    simulated: row.provider === 'simulated',
+    bankName: row.bank_name ?? null,
+    hasReceipt: Boolean(row.has_receipt),
+    receiptUploadedAt: row.receipt_uploaded_at ?? null,
+    statusMessage: row.status_message ?? null,
+    rejectionReason: row.rejection_reason ?? null,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+    verifiedAt: row.verified_at ?? null,
   };
 }
 
@@ -70,9 +110,18 @@ function formatOrderItem(row) {
   };
 }
 
-function formatOrderDetail(orderRow, itemRows) {
+function formatOrderDetail(
+  orderRow,
+  itemRows,
+  { payments = [], statusHistory = [], canPay = null, canCancel = null } = {}
+) {
+  const isUnpaidStatus = ['pending', 'pending_payment'].includes(orderRow.status);
+  const blockingPayment = payments.some((payment) =>
+    ['pending', 'submitted', 'under_review', 'paid'].includes(payment.status)
+  );
   return {
     ...formatOrderSummary(orderRow),
+    payment: payments[0] ?? null,
     updatedAt: orderRow.updated_at,
     cancelledAt: orderRow.cancelled_at ?? null,
     delivery: {
@@ -86,6 +135,10 @@ function formatOrderDetail(orderRow, itemRows) {
       instructions: orderRow.delivery_instructions,
     },
     items: itemRows.map(formatOrderItem),
+    payments,
+    statusHistory,
+    canPay: canPay === null ? isUnpaidStatus && !blockingPayment : canPay,
+    canCancel: canCancel === null ? isUnpaidStatus && !blockingPayment : canCancel,
   };
 }
 
@@ -248,7 +301,12 @@ async function createOrderInTransaction(client, customerId, delivery) {
   await client.query('DELETE FROM cart_items WHERE cart_id = $1', [cartId]);
   await client.query('UPDATE carts SET updated_at = NOW() WHERE id = $1', [cartId]);
 
-  return formatOrderDetail(orderRow, itemRows);
+  return formatOrderDetail(orderRow, itemRows, {
+    payments: [],
+    statusHistory: [],
+    canPay: true,
+    canCancel: true,
+  });
 }
 
 export async function createOrder(customerId, delivery) {
@@ -282,16 +340,34 @@ export async function listOrders(customerId, { page, limit }) {
 
   const result = await pool.query(
     `SELECT
-       id,
-       order_reference,
-       status,
-       subtotal::text AS subtotal,
-       delivery_fee::text AS delivery_fee,
-       total_amount::text AS total_amount,
-       created_at
-     FROM orders
-     WHERE customer_id = $1
-     ORDER BY created_at DESC, id DESC
+       o.id,
+       o.order_reference,
+       o.status,
+       o.subtotal::text AS subtotal,
+       o.delivery_fee::text AS delivery_fee,
+       o.total_amount::text AS total_amount,
+       o.created_at,
+       lp.id AS latest_payment_id,
+       lp.payment_method AS latest_payment_method,
+       lp.status AS latest_payment_status,
+       lp.amount::text AS latest_payment_amount,
+       lp.currency AS latest_payment_currency,
+       lp.transaction_reference AS latest_payment_reference,
+       lp.provider AS latest_payment_provider,
+       lp.bank_name AS latest_payment_bank_name,
+       lp.created_at AS latest_payment_created_at,
+       lp.verified_at AS latest_payment_verified_at
+     FROM orders o
+     LEFT JOIN LATERAL (
+       SELECT p.id, p.payment_method, p.status, p.amount, p.currency,
+              p.transaction_reference, p.provider, p.bank_name, p.created_at, p.verified_at
+       FROM payments p
+       WHERE p.order_id = o.id
+       ORDER BY p.created_at DESC, p.id DESC
+       LIMIT 1
+     ) lp ON TRUE
+     WHERE o.customer_id = $1
+     ORDER BY o.created_at DESC, o.id DESC
      LIMIT $2 OFFSET $3`,
     [customerId, limit, (page - 1) * limit]
   );
@@ -332,7 +408,55 @@ export async function findOrderById(customerId, orderId) {
     [orderId]
   );
 
-  return formatOrderDetail(orderResult.rows[0], itemsResult.rows);
+  const paymentsResult = await pool.query(
+    `SELECT
+       id,
+       order_id,
+       payment_method,
+       status,
+       amount::text AS amount,
+       currency,
+       transaction_reference,
+       provider,
+       bank_name,
+       (receipt_storage_key IS NOT NULL) AS has_receipt,
+       receipt_uploaded_at,
+       status_message,
+       rejection_reason,
+       created_at,
+       updated_at,
+       verified_at
+     FROM payments
+     WHERE order_id = $1
+     ORDER BY created_at DESC, id DESC`,
+    [orderId]
+  );
+  const payments = paymentsResult.rows.map(formatCustomerPayment);
+
+  const historyResult = await pool.query(
+    `SELECT h.id, h.from_status, h.to_status, h.reason, h.created_at,
+            h.changed_by_admin_id, a.full_name AS admin_full_name
+     FROM order_status_history h
+     LEFT JOIN admins a ON a.id = h.changed_by_admin_id
+     WHERE h.order_id = $1
+     ORDER BY h.created_at ASC, h.id ASC`,
+    [orderId]
+  );
+  const statusHistory = historyResult.rows.map((row) => ({
+    id: row.id,
+    fromStatus: row.from_status ?? null,
+    toStatus: row.to_status,
+    reason: row.reason ?? null,
+    createdAt: row.created_at,
+    changedBy: row.changed_by_admin_id
+      ? { id: row.changed_by_admin_id, fullName: row.admin_full_name, role: 'admin' }
+      : null,
+  }));
+
+  return formatOrderDetail(orderResult.rows[0], itemsResult.rows, {
+    payments,
+    statusHistory,
+  });
 }
 
 export async function cancelOrder(customerId, orderId) {

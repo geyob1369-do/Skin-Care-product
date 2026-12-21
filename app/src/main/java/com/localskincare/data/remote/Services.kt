@@ -6,6 +6,7 @@ interface AuthApi {
     suspend fun register(request: RegisterRequestDto): AuthResponseDto
     suspend fun login(request: LoginRequestDto): AuthResponseDto
     suspend fun me(): CustomerResponseDto
+    suspend fun updateProfile(request: UpdateProfileRequestDto): CustomerResponseDto
 }
 
 class HttpAuthApi(private val client: ApiClient) : AuthApi {
@@ -17,6 +18,70 @@ class HttpAuthApi(private val client: ApiClient) : AuthApi {
 
     override suspend fun me(): CustomerResponseDto =
         client.getJson("/api/users/me")
+
+    override suspend fun updateProfile(request: UpdateProfileRequestDto): CustomerResponseDto =
+        client.patchJson("/api/users/me", encodeJson(request))
+}
+
+interface AddressApi {
+    suspend fun addresses(): AddressesResponseDto
+    suspend fun create(request: AddressRequestDto): AddressResponseDto
+    suspend fun update(id: Int, request: AddressRequestDto): AddressResponseDto
+    suspend fun delete(id: Int): DeletedResponseDto
+}
+
+class HttpAddressApi(private val client: ApiClient) : AddressApi {
+    override suspend fun addresses(): AddressesResponseDto =
+        client.getJson("/api/users/me/addresses")
+
+    override suspend fun create(request: AddressRequestDto): AddressResponseDto =
+        client.postJson("/api/users/me/addresses", encodeJson(request))
+
+    override suspend fun update(id: Int, request: AddressRequestDto): AddressResponseDto =
+        client.patchJson("/api/users/me/addresses/$id", encodeJson(request))
+
+    override suspend fun delete(id: Int): DeletedResponseDto =
+        client.deleteJson("/api/users/me/addresses/$id")
+}
+
+interface PaymentApi {
+    suspend fun bankAccounts(): BankAccountsResponseDto
+    suspend fun submitBankTransfer(request: SubmitBankTransferRequestDto): PaymentResponseDto
+    suspend fun initiateSimulated(orderId: Int): SimulatedInitiateResponseDto
+    suspend fun completeSimulated(paymentId: Int, result: String): SimulatedCompleteResponseDto
+    suspend fun uploadReceipt(paymentId: Int, fileName: String, contentType: String, bytes: ByteArray): PaymentResponseDto
+}
+
+class HttpPaymentApi(private val client: ApiClient) : PaymentApi {
+    override suspend fun bankAccounts(): BankAccountsResponseDto =
+        client.getJson("/api/payments/bank-transfer/accounts")
+
+    override suspend fun submitBankTransfer(request: SubmitBankTransferRequestDto): PaymentResponseDto =
+        client.postJson("/api/payments/bank-transfer", encodeJson(request))
+
+    override suspend fun initiateSimulated(orderId: Int): SimulatedInitiateResponseDto =
+        client.postJson(
+            "/api/payments/simulated/initiate",
+            encodeJson(InitiateSimulatedRequestDto(orderId = orderId)),
+        )
+
+    override suspend fun completeSimulated(paymentId: Int, result: String): SimulatedCompleteResponseDto =
+        client.postJson(
+            "/api/payments/simulated/$paymentId/complete",
+            encodeJson(CompleteSimulatedRequestDto(result = result)),
+        )
+
+    override suspend fun uploadReceipt(
+        paymentId: Int,
+        fileName: String,
+        contentType: String,
+        bytes: ByteArray,
+    ): PaymentResponseDto = ApiClient.decodeJson(
+        client.postMultipart(
+            "/api/payments/$paymentId/receipt",
+            listOf(MultipartPart("receipt", fileName, contentType, bytes)),
+        ),
+    )
 }
 
 interface CatalogApi {

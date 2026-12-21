@@ -16,6 +16,10 @@ import {
   submitBankTransfer,
   uploadReceipt,
 } from '../services/paymentService.js';
+import {
+  completeSimulatedPayment,
+  initiateSimulatedPayment,
+} from '../services/simulatedPaymentService.js';
 
 function normalizeBankTransferInput(body) {
   const input = requireObjectBody(body);
@@ -47,6 +51,31 @@ export async function initOnlinePaymentHandler(req, res) {
   // amount and currency are never read from the request body.
   const result = await initOnlinePayment(req.customer.id, orderId);
   res.status(201).json(result);
+}
+
+// SIMULATED PAYMENT (academic demonstration only). These endpoints never
+// contact a bank or move real money.
+export async function initiateSimulatedPaymentHandler(req, res) {
+  const body = requireObjectBody(req.body);
+  const orderId = requireInteger(body.orderId, 'orderId');
+  const result = await initiateSimulatedPayment(req.customer.id, orderId);
+  res.status(201).json(result);
+}
+
+export async function completeSimulatedPaymentHandler(req, res) {
+  const paymentId = parseId(req.params.paymentId, 'payment id');
+  const body = requireObjectBody(req.body);
+  const unknown = Object.keys(body).filter((key) => key !== 'result');
+  if (unknown.length > 0) {
+    throw createHttpError(400, 'Only result can be provided.');
+  }
+  if (body.result !== 'success' && body.result !== 'failure') {
+    throw createHttpError(400, 'result must be "success" or "failure".');
+  }
+  const result = await completeSimulatedPayment(req.customer.id, paymentId, {
+    result: body.result,
+  });
+  res.status(200).json(result);
 }
 
 export async function uploadReceiptHandler(req, res) {

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -30,13 +31,19 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults as M3ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -49,6 +56,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.localskincare.core.LocalSkincareSpacing
@@ -64,15 +72,26 @@ import kotlinx.coroutines.launch
 fun ProfileScreen(
     sessionViewModel: SessionViewModel,
     onOpenOrders: () -> Unit,
+    onOpenAddresses: () -> Unit,
 ) {
     val session by sessionViewModel.session.collectAsState()
     val form by sessionViewModel.form.collectAsState()
+    val profileEdit by sessionViewModel.profileEdit.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
     var showLogoutDialog by rememberSaveable { mutableStateOf(false) }
+    var showEditDialog by rememberSaveable { mutableStateOf(false) }
 
     val showMessage: (String) -> Unit = { message ->
         coroutineScope.launch { snackbarHostState.showSnackbar(message) }
+    }
+
+    LaunchedEffect(profileEdit.saved) {
+        if (profileEdit.saved) {
+            showEditDialog = false
+            sessionViewModel.consumeProfileSaved()
+            snackbarHostState.showSnackbar("Profile updated.")
+        }
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -104,8 +123,10 @@ fun ProfileScreen(
                 ProfileContent(
                     profile = current.customer,
                     onOpenOrders = onOpenOrders,
+                    onOpenAddresses = onOpenAddresses,
                     onEditProfile = {
-                        showMessage("Editing your profile will be available soon.")
+                        sessionViewModel.resetProfileEdit()
+                        showEditDialog = true
                     },
                     onComingSoon = { feature ->
                         showMessage("$feature will be available soon.")
@@ -123,6 +144,19 @@ fun ProfileScreen(
                 .align(Alignment.BottomCenter)
                 .padding(horizontal = LocalSkincareSpacing.medium, vertical = 8.dp),
         )
+    }
+
+    if (showEditDialog) {
+        val signedInProfile = (session as? SessionState.SignedIn)?.customer
+        if (signedInProfile != null) {
+            EditProfileDialog(
+                profile = signedInProfile,
+                state = profileEdit,
+                onFieldChanged = sessionViewModel::onProfileFieldErrorCleared,
+                onSave = sessionViewModel::saveProfile,
+                onDismiss = { showEditDialog = false },
+            )
+        }
     }
 
     if (showLogoutDialog) {
@@ -169,6 +203,7 @@ fun ProfileScreen(
 private fun ProfileContent(
     profile: CustomerProfile,
     onOpenOrders: () -> Unit,
+    onOpenAddresses: () -> Unit,
     onEditProfile: () -> Unit,
     onComingSoon: (String) -> Unit,
     onAbout: () -> Unit,
@@ -202,15 +237,15 @@ private fun ProfileContent(
                 AccountOptionRow(
                     icon = Icons.Filled.LocationOn,
                     title = "Delivery Addresses",
-                    subtitle = "Saved addresses arrive with your account",
-                    onClick = { onComingSoon("Saved addresses") },
+                    subtitle = "Save addresses for faster checkout",
+                    onClick = onOpenAddresses,
                 )
                 RowDivider()
                 AccountOptionRow(
                     icon = Icons.Filled.Lock,
-                    title = "Payment Methods",
-                    subtitle = "Bank transfer and online payment",
-                    onClick = { onComingSoon("Saved payment methods") },
+                    title = "Payments & Receipts",
+                    subtitle = "Pay or upload a receipt from any pending order",
+                    onClick = onOpenOrders,
                 )
                 RowDivider()
                 AccountOptionRow(
@@ -414,6 +449,119 @@ private fun AccountOptionRow(
             )
         }
     }
+}
+
+@Composable
+private fun EditProfileDialog(
+    profile: CustomerProfile,
+    state: ProfileEditState,
+    onFieldChanged: (ProfileField) -> Unit,
+    onSave: (String, String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var fullName by remember(profile.id) { mutableStateOf(profile.fullName) }
+    var phone by remember(profile.id) { mutableStateOf(profile.phone.orEmpty()) }
+
+    AlertDialog(
+        onDismissRequest = { if (!state.isSaving) onDismiss() },
+        containerColor = MaterialTheme.colorScheme.surface,
+        title = {
+            Text(
+                text = "Edit profile",
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    text = "Your email address stays the same.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                OutlinedTextField(
+                    value = fullName,
+                    onValueChange = {
+                        fullName = it
+                        onFieldChanged(ProfileField.FullName)
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Full name") },
+                    singleLine = true,
+                    isError = state.fieldErrors[ProfileField.FullName] != null,
+                    supportingText = state.fieldErrors[ProfileField.FullName]?.let { error ->
+                        { Text(error) }
+                    },
+                    shape = RoundedCornerShape(14.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = MaterialTheme.colorScheme.surface,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                        focusedBorderColor = MaterialTheme.colorScheme.primary,
+                        unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+                    ),
+                )
+                OutlinedTextField(
+                    value = phone,
+                    onValueChange = {
+                        phone = it
+                        onFieldChanged(ProfileField.Phone)
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Phone number") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                    isError = state.fieldErrors[ProfileField.Phone] != null,
+                    supportingText = state.fieldErrors[ProfileField.Phone]?.let { error ->
+                        { Text(error) }
+                    },
+                    shape = RoundedCornerShape(14.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = MaterialTheme.colorScheme.surface,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                        focusedBorderColor = MaterialTheme.colorScheme.primary,
+                        unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+                    ),
+                )
+                if (state.error != null) {
+                    Text(
+                        text = state.error,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onSave(fullName, phone) },
+                enabled = !state.isSaving,
+                shape = RoundedCornerShape(14.dp),
+                colors = M3ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                ),
+            ) {
+                if (state.isSaving) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(16.dp),
+                        color = MaterialTheme.colorScheme.onPrimary,
+                        strokeWidth = 2.dp,
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Saving...")
+                } else {
+                    Text("Save changes")
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !state.isSaving) {
+                Text(
+                    text = "Cancel",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
+    )
 }
 
 @Composable

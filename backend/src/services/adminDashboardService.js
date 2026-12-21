@@ -15,7 +15,9 @@ export async function getAdminDashboardSummary() {
       (SELECT COUNT(*)::int FROM orders WHERE status = 'pending') AS orders_pending,
       (SELECT COUNT(*)::int FROM orders WHERE status = 'confirmed') AS orders_confirmed,
       (SELECT COUNT(*)::int FROM orders WHERE status = 'processing') AS orders_processing,
+      (SELECT COUNT(*)::int FROM orders WHERE status = 'ready_for_delivery') AS orders_ready_for_delivery,
       (SELECT COUNT(*)::int FROM orders WHERE status = 'shipped') AS orders_shipped,
+      (SELECT COUNT(*)::int FROM orders WHERE status = 'out_for_delivery') AS orders_out_for_delivery,
       (SELECT COUNT(*)::int FROM orders WHERE status = 'delivered') AS orders_delivered,
       (SELECT COUNT(*)::int FROM orders WHERE status = 'cancelled') AS orders_cancelled,
       (SELECT COUNT(*)::int FROM payments WHERE status = 'pending') AS pending_payments,
@@ -33,7 +35,7 @@ export async function getAdminDashboardSummary() {
       (
         SELECT COUNT(*)::int
         FROM orders o
-        WHERE o.status IN ('paid', 'confirmed', 'processing', 'shipped', 'delivered')
+        WHERE o.status IN ('paid', 'confirmed', 'processing', 'ready_for_delivery', 'shipped', 'out_for_delivery', 'delivered')
           AND EXISTS (
             SELECT 1 FROM payments p
             WHERE p.order_id = o.id
@@ -44,7 +46,7 @@ export async function getAdminDashboardSummary() {
       (
         SELECT COALESCE(SUM(o.total_amount), 0)::text
         FROM orders o
-        WHERE o.status IN ('paid', 'confirmed', 'processing', 'shipped', 'delivered')
+        WHERE o.status IN ('paid', 'confirmed', 'processing', 'ready_for_delivery', 'shipped', 'out_for_delivery', 'delivered')
           AND EXISTS (
             SELECT 1 FROM payments p
             WHERE p.order_id = o.id
@@ -115,7 +117,9 @@ export async function getAdminDashboardSummary() {
       ordersPending: counts.orders_pending,
       ordersConfirmed: counts.orders_confirmed,
       ordersProcessing: counts.orders_processing,
+      ordersReadyForDelivery: counts.orders_ready_for_delivery,
       ordersShipped: counts.orders_shipped,
+      ordersOutForDelivery: counts.orders_out_for_delivery,
       ordersDelivered: counts.orders_delivered,
       ordersCancelled: counts.orders_cancelled,
       pendingPayments: counts.pending_payments,

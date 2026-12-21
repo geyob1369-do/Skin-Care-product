@@ -104,6 +104,15 @@ function productsTable(products) {
                       >
                         ${icon(active ? 'lock' : 'check', 15)}<span>${active ? 'Deactivate' : 'Activate'}</span>
                       </button>
+                      <button
+                        type="button"
+                        class="btn btn--danger-outline btn--sm"
+                        data-action="delete"
+                        data-id="${product.id}"
+                        title="Delete product"
+                      >
+                        ${icon('close', 15)}<span>Delete</span>
+                      </button>
                     </div>
                   </td>
                 </tr>`;
@@ -127,7 +136,38 @@ function fieldErrorMap(message) {
   return null;
 }
 
-function renderProductDetails(content, product, modal, onEdit) {
+function imagesManagerHtml(product) {
+  const images = Array.isArray(product.images) ? product.images : [];
+  if (!images.length) {
+    return '<p class="detail-item__value muted">No product images yet. Upload the first image below.</p>';
+  }
+  return `
+    <div class="payment-list">
+      ${images
+        .map(
+          (image) => `
+            <article class="payment-card" data-image-id="${escapeHtml(image.id)}">
+              <div class="payment-card__head">
+                <div class="cluster">
+                  <span class="product-thumb product-thumb--lg"><img src="${escapeHtml(image.imageUrl)}" alt="Product image #${escapeHtml(image.id)}" loading="lazy" data-product-image><span class="product-thumb__fallback" hidden>${icon('leaf', 30)}</span></span>
+                  ${image.isPrimary ? '<span class="badge badge--green">Primary image</span>' : '<span class="badge badge--neutral">Gallery image</span>'}
+                </div>
+                <div class="table-actions">
+                  ${
+                    image.isPrimary
+                      ? ''
+                      : `<button type="button" class="btn btn--secondary btn--sm" data-image-action="primary" data-image-id="${escapeHtml(image.id)}">${icon('check', 15)}<span>Set as primary</span></button>`
+                  }
+                  <button type="button" class="btn btn--danger-outline btn--sm" data-image-action="delete" data-image-id="${escapeHtml(image.id)}">${icon('close', 15)}<span>Delete</span></button>
+                </div>
+              </div>
+            </article>`
+        )
+        .join('')}
+    </div>`;
+}
+
+function renderProductDetails(content, product, modal, onEdit, { onImagesChanged } = {}) {
   const active = Boolean(product.isAvailable);
   const name = escapeHtml(product.name || 'Product');
   modal.setTitle(product.name || 'Product details', `Product #${product.id}`);
@@ -168,20 +208,32 @@ function renderProductDetails(content, product, modal, onEdit) {
       }
     </div>
 
-    <div class="detail-section">
-      <h3 class="detail-section__title">${icon('eye', 18)} Product image</h3>
-      ${
-        product.imageUrl
-          ? `
-            <div class="receipt-viewer">
-              <img class="receipt-image" src="${escapeHtml(product.imageUrl)}" alt="Image of ${name}" data-product-image>
-              <span class="product-thumb__fallback receipt-placeholder" hidden>${icon('alert', 18)} Image cannot be loaded</span>
-            </div>
-            <p class="field__hint">Images are read-only. The backend has no image upload endpoint.</p>`
-          : `
-            <div class="receipt-placeholder">${icon('leaf', 18)} No product image available</div>
-            <p class="field__hint">The backend has no image upload endpoint, so products use a placeholder image.</p>`
-      }
+    <div class="detail-section" id="product-images-section">
+      <h3 class="detail-section__title">${icon('eye', 18)} Product images</h3>
+      <div id="product-images-list">${imagesManagerHtml(product)}</div>
+      <form id="product-image-form" class="form" novalidate>
+        <div class="form-alert" role="alert" hidden></div>
+        <div class="form-grid">
+          <div class="field field--full">
+            <label for="product-image-file">Upload product image <span aria-hidden="true">*</span></label>
+            <input id="product-image-file" name="image" class="input" type="file" accept="image/jpeg,image/png,image/webp" required>
+            <p class="field__hint">JPEG, PNG or WebP, up to 5 MB. The file is stored by the backend and shown in the customer app.</p>
+            <p class="field__error"></p>
+          </div>
+          <div class="field field--full">
+            <label class="checkbox-field" for="product-image-primary">
+              <input type="checkbox" id="product-image-primary" name="isPrimary">
+              <span class="checkbox-field__copy">
+                <span class="checkbox-field__title">Make this the primary image</span>
+                <span class="field__hint">The first uploaded image always becomes primary.</span>
+              </span>
+            </label>
+          </div>
+        </div>
+        <div class="modal-footer-actions">
+          <button type="submit" class="btn btn--secondary" id="product-image-upload">${icon('plus', 16)}<span>Upload image</span></button>
+        </div>
+      </form>
     </div>
 
     <div class="modal-footer-actions">
@@ -194,9 +246,96 @@ function renderProductDetails(content, product, modal, onEdit) {
     modal.close('edit');
     if (typeof onEdit === 'function') onEdit(product);
   });
+
+  let currentProduct = product;
+
+  function refreshImages(updatedProduct) {
+    if (!updatedProduct) return;
+    currentProduct = updatedProduct;
+    const list = content.querySelector('#product-images-list');
+    if (list) list.innerHTML = imagesManagerHtml(updatedProduct);
+    const headerThumb = content.querySelector('.profile-head .product-thumb');
+    if (headerThumb) {
+      const url = updatedProduct.imageUrl || updatedProduct.images?.[0]?.imageUrl || '';
+      headerThumb.outerHTML = productThumb({ imageUrl: url }, 'lg');
+    }
+    if (typeof onImagesChanged === 'function') onImagesChanged(updatedProduct);
+  }
+
+  content.querySelector('#product-images-list').addEventListener('click', async (event) => {
+    const button = event.target instanceof Element ? event.target.closest('[data-image-action]') : null;
+    if (!button) return;
+    const imageId = Number(button.dataset.imageId);
+    if (!Number.isInteger(imageId) || imageId < 1) return;
+    const action = button.dataset.imageAction;
+    if (action === 'delete') {
+      const confirmed = await confirmDialog({
+        title: 'Delete this product image?',
+        message: 'The image is removed from the product. If it was the primary image, another image becomes primary.',
+        confirmLabel: 'Delete image',
+        cancelLabel: 'Cancel',
+        tone: 'danger',
+      });
+      if (!confirmed || !content.isConnected) return;
+    }
+    setButtonBusy(button, true, action === 'delete' ? 'Deleting…' : 'Updating…');
+    try {
+      const result =
+        action === 'delete'
+          ? await api.delete(`/admin/products/${currentProduct.id}/images/${imageId}`)
+          : await api.patch(`/admin/products/${currentProduct.id}/images/${imageId}/primary`, {});
+      if (!content.isConnected) return;
+      showToast(action === 'delete' ? 'Product image deleted.' : 'Primary product image updated.', 'success');
+      refreshImages(result?.product);
+    } catch (error) {
+      if (button.isConnected) setButtonBusy(button, false);
+      showToast(error?.message || 'Could not update the product image.', 'error');
+    }
+  });
+
+  const imageForm = content.querySelector('#product-image-form');
+  const uploadButton = content.querySelector('#product-image-upload');
+  imageForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (uploadButton.disabled) return;
+    clearFormErrors(imageForm);
+    const fileInput = imageForm.querySelector('#product-image-file');
+    const file = fileInput.files && fileInput.files[0];
+    if (!file) {
+      setFieldError(imageForm, 'image', 'Choose an image file to upload.');
+      return;
+    }
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      setFieldError(imageForm, 'image', 'Choose a JPEG, PNG or WebP image.');
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setFieldError(imageForm, 'image', 'The image must be 5 MB or smaller.');
+      return;
+    }
+    const formData = new FormData();
+    formData.append('image', file);
+    if (imageForm.querySelector('#product-image-primary').checked) {
+      formData.append('isPrimary', 'true');
+    }
+    setButtonBusy(uploadButton, true, 'Uploading…');
+    try {
+      const result = await api.upload(`/admin/products/${currentProduct.id}/images`, formData);
+      if (!content.isConnected) return;
+      imageForm.reset();
+      showToast('Product image uploaded.', 'success');
+      refreshImages(result?.product);
+    } catch (error) {
+      if (!content.isConnected) return;
+      const message = error?.message || 'Could not upload the image.';
+      showFormAlert(imageForm, message, 'error');
+    } finally {
+      if (uploadButton.isConnected) setButtonBusy(uploadButton, false);
+    }
+  });
 }
 
-function openProductDetails(productId, onEdit) {
+function openProductDetails(productId, onEdit, onImagesChanged) {
   const content = document.createElement('div');
   content.className = 'modal-content-stack';
   const modal = openModal({
@@ -215,7 +354,11 @@ function openProductDetails(productId, onEdit) {
       if (!product) {
         throw new Error('The server returned an invalid product response.');
       }
-      renderProductDetails(content, product, modal, onEdit);
+      renderProductDetails(content, product, modal, onEdit, {
+        onImagesChanged: (updatedProduct) => {
+          if (typeof onImagesChanged === 'function') onImagesChanged(updatedProduct);
+        },
+      });
     } catch (error) {
       if (modal.isClosed() || !content.isConnected) return;
       renderErrorState(content, error?.message || 'Could not load product details.', () => load());
@@ -909,6 +1052,28 @@ export async function renderProductsPage(container) {
     openStockForm({ product, onSaved: () => loadProducts() });
   }
 
+  async function handleDelete(product) {
+    const historyNote =
+      product.isAvailable === false
+        ? 'Past orders keep their product name, price and quantity snapshots.'
+        : 'It is removed from the catalog and customer carts. Past orders keep their item snapshots. This cannot be undone.';
+    const confirmed = await confirmDialog({
+      title: `Delete “${product.name}”?`,
+      message: historyNote,
+      confirmLabel: 'Delete product',
+      cancelLabel: 'Cancel',
+      tone: 'danger',
+    });
+    if (!confirmed) return;
+    try {
+      await api.delete(`/admin/products/${product.id}`);
+      showToast(`“${product.name}” was deleted.`, 'success');
+      loadProducts();
+    } catch (error) {
+      showToast(error?.message || 'Could not delete the product.', 'error');
+    }
+  }
+
   async function handleToggle(product) {
     const active = Boolean(product.isAvailable);
     const nextActive = !active;
@@ -950,13 +1115,15 @@ export async function renderProductsPage(container) {
     if (!product) return;
 
     if (action === 'view') {
-      openProductDetails(product.id, (fresh) => handleEdit(fresh));
+      openProductDetails(product.id, (fresh) => handleEdit(fresh), () => loadProducts());
     } else if (action === 'edit') {
       handleEdit(product);
     } else if (action === 'stock') {
       handleStock(product);
     } else if (action === 'toggle') {
       handleToggle(product);
+    } else if (action === 'delete') {
+      handleDelete(product);
     }
   });
 

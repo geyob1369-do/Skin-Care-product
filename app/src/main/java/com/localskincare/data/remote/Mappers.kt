@@ -1,5 +1,7 @@
 package com.localskincare.data.remote
 
+import com.localskincare.models.AddressInput
+import com.localskincare.models.BankAccountInfo
 import com.localskincare.models.Cart
 import com.localskincare.models.CartItem
 import com.localskincare.models.CustomerProfile
@@ -7,9 +9,12 @@ import com.localskincare.models.DeliveryDetails
 import com.localskincare.models.DeliveryInput
 import com.localskincare.models.OrderDetail
 import com.localskincare.models.OrderItem
+import com.localskincare.models.OrderStatusEvent
 import com.localskincare.models.OrderSummary
+import com.localskincare.models.PaymentInfo
 import com.localskincare.models.Product
 import com.localskincare.models.ProductImageTone
+import com.localskincare.models.SavedAddress
 import com.localskincare.models.SkincareCategory
 
 // DTO -> app model mapping. The UI never reads DTOs directly.
@@ -70,6 +75,69 @@ fun CartDto.toModel(): Cart = Cart(
     subtotal = subtotal,
 )
 
+fun PaymentDto.toModel(): PaymentInfo = PaymentInfo(
+    id = id,
+    paymentMethod = paymentMethod,
+    status = status,
+    amount = amount,
+    currency = currency,
+    transactionReference = transactionReference,
+    gatewayTransactionId = gatewayTransactionId,
+    provider = provider,
+    simulated = simulated || provider == "simulated",
+    bankName = bankName,
+    hasReceipt = hasReceipt,
+    receiptUploadedAt = receiptUploadedAt,
+    statusMessage = statusMessage,
+    rejectionReason = rejectionReason,
+    createdAt = createdAt,
+    verifiedAt = verifiedAt,
+)
+
+fun OrderStatusHistoryDto.toModel(): OrderStatusEvent = OrderStatusEvent(
+    id = id,
+    fromStatus = fromStatus,
+    toStatus = toStatus,
+    reason = reason,
+    createdAt = createdAt,
+)
+
+fun AddressDto.toModel(): SavedAddress = SavedAddress(
+    id = id,
+    label = label,
+    recipientName = recipientName,
+    phone = phone,
+    region = region,
+    city = city,
+    subcity = subcity,
+    woreda = woreda,
+    address = address,
+    instructions = instructions,
+    isDefault = isDefault,
+    createdAt = createdAt,
+)
+
+fun AddressInput.toDto(isDefault: Boolean? = null): AddressRequestDto = AddressRequestDto(
+    label = label,
+    recipientName = recipientName,
+    phone = phone,
+    region = region,
+    city = city,
+    subcity = subcity,
+    woreda = woreda,
+    address = address,
+    instructions = instructions,
+    isDefault = isDefault,
+)
+
+fun BankAccountDto.toModel(): BankAccountInfo = BankAccountInfo(
+    id = id,
+    bankName = bankName,
+    accountHolderName = accountHolderName,
+    accountNumber = accountNumber,
+    instructions = instructions,
+)
+
 fun OrderDto.toSummary(): OrderSummary = OrderSummary(
     id = id,
     orderReference = orderReference,
@@ -79,6 +147,7 @@ fun OrderDto.toSummary(): OrderSummary = OrderSummary(
     deliveryFee = deliveryFee,
     total = total,
     createdAt = createdAt,
+    payment = payment?.toModel(),
 )
 
 fun DeliveryDto.toModel(): DeliveryDetails = DeliveryDetails(
@@ -125,6 +194,11 @@ fun OrderDto.toDetail(): OrderDetail {
         cancelledAt = cancelledAt,
         delivery = deliveryDetails,
         items = items.map { it.toModel() },
+        payment = payments.firstOrNull()?.toModel() ?: payment?.toModel(),
+        payments = payments.map { it.toModel() },
+        statusHistory = statusHistory.map { it.toModel() },
+        canPay = canPay ?: false,
+        canCancel = canCancel ?: false,
     )
 }
 

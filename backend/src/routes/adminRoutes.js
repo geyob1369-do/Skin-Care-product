@@ -18,9 +18,28 @@ import {
   approveAdminPaymentHandler,
   getAdminPaymentHandler,
   getAdminReceiptHandler,
+  listAdminPaymentsHandler,
   listAwaitingReviewPaymentsHandler,
   rejectAdminPaymentHandler,
 } from '../controllers/adminPaymentController.js';
+import {
+  createAdminCategoryHandler,
+  deleteAdminCategoryHandler,
+  getAdminCategoryHandler,
+  listAdminCategoriesHandler,
+  updateAdminCategoryHandler,
+} from '../controllers/adminCategoryController.js';
+import {
+  getAdminCustomerHandler,
+  getAdminCustomerOrdersHandler,
+  listAdminCustomersHandler,
+} from '../controllers/adminCustomerController.js';
+import {
+  deleteAdminProductImageHandler,
+  setPrimaryAdminProductImageHandler,
+  uploadAdminProductImageHandler,
+  uploadProductImageMiddleware,
+} from '../controllers/productImageController.js';
 import {
   getReconciliationIssueHandler,
   listReconciliationIssuesHandler,
@@ -29,6 +48,7 @@ import {
 import {
   adjustAdminProductStockHandler,
   createAdminProductHandler,
+  deleteAdminProductHandler,
   getAdminProductHandler,
   listAdminProductsHandler,
   listInventoryAdjustmentsHandler,
@@ -62,7 +82,8 @@ router.get('/bank-accounts/:id', getAdminBankAccountHandler);
 router.patch('/bank-accounts/:id', updateAdminBankAccountHandler);
 router.patch('/bank-accounts/:id/status', setAdminBankAccountStatusHandler);
 
-// Manual payment review. Specific routes before /payments/:id.
+// Manual payment review and payment records. Specific routes before /payments/:id.
+router.get('/payments', listAdminPaymentsHandler);
 router.get('/payments/awaiting-review', listAwaitingReviewPaymentsHandler);
 router.get('/payments/:id', getAdminPaymentHandler);
 router.get('/payments/:id/receipt', getAdminReceiptHandler);
@@ -80,14 +101,32 @@ router.get('/reconciliation-issues', listReconciliationIssuesHandler);
 router.get('/reconciliation-issues/:id', getReconciliationIssueHandler);
 router.post('/reconciliation-issues/:id/resolve', resolveReconciliationIssueHandler);
 
+// Customers.
+router.get('/customers', listAdminCustomersHandler);
+router.get('/customers/:id/orders', getAdminCustomerOrdersHandler);
+router.get('/customers/:id', getAdminCustomerHandler);
+
+// Categories.
+router.get('/categories', listAdminCategoriesHandler);
+router.post('/categories', createAdminCategoryHandler);
+router.get('/categories/:id', getAdminCategoryHandler);
+router.patch('/categories/:id', updateAdminCategoryHandler);
+router.delete('/categories/:id', deleteAdminCategoryHandler);
+
 // Products and inventory.
 router.get('/products', listAdminProductsHandler);
 router.post('/products', createAdminProductHandler);
 router.get('/products/:id', getAdminProductHandler);
 router.patch('/products/:id', updateAdminProductHandler);
+router.delete('/products/:id', deleteAdminProductHandler);
 router.patch('/products/:id/status', setAdminProductStatusHandler);
 router.post('/products/:id/stock', adjustAdminProductStockHandler);
 router.get('/products/:id/inventory-adjustments', listInventoryAdjustmentsHandler);
+
+// Product images.
+router.post('/products/:id/images', uploadProductImageMiddleware, uploadAdminProductImageHandler);
+router.patch('/products/:id/images/:imageId/primary', setPrimaryAdminProductImageHandler);
+router.delete('/products/:id/images/:imageId', deleteAdminProductImageHandler);
 
 // Dashboard summary.
 router.get('/dashboard/summary', getAdminDashboardSummaryHandler);

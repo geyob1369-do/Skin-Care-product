@@ -7,6 +7,7 @@ import com.localskincare.data.remote.AuthApi
 import com.localskincare.data.remote.AuthResponseDto
 import com.localskincare.data.remote.LoginRequestDto
 import com.localskincare.data.remote.RegisterRequestDto
+import com.localskincare.data.remote.UpdateProfileRequestDto
 import com.localskincare.data.remote.toModel
 import com.localskincare.models.CustomerProfile
 import kotlinx.coroutines.CoroutineScope
@@ -82,6 +83,26 @@ class AuthRepository(
             ),
         )
         return persist(response)
+    }
+
+    /** Updates the customer's name and phone and stores the fresh profile. */
+    suspend fun updateProfile(fullName: String, phone: String?): CustomerProfile {
+        val token = sessionStore.session?.token
+            ?: throw ApiException(401, "Your session has expired. Please sign in again.")
+        val customer = try {
+            api.updateProfile(
+                UpdateProfileRequestDto(
+                    fullName = fullName.trim(),
+                    phone = phone?.trim()?.takeIf { it.isNotEmpty() },
+                ),
+            ).customer.toModel()
+        } catch (err: ApiException) {
+            handleApiFailure(err)
+            throw err
+        }
+        sessionStore.save(StoredSession(token = token, customer = customer))
+        _session.value = SessionState.SignedIn(customer)
+        return customer
     }
 
     private fun persist(response: AuthResponseDto): CustomerProfile {

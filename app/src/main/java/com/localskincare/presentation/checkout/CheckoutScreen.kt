@@ -2,6 +2,7 @@ package com.localskincare.presentation.checkout
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,6 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -38,6 +40,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.localskincare.core.LocalSkincareSpacing
 import com.localskincare.data.repository.SessionState
+import com.localskincare.models.SavedAddress
 import com.localskincare.ui.components.EmptyStateCard
 import com.localskincare.ui.components.LoadingStateCard
 import com.localskincare.ui.components.ScreenFrame
@@ -57,7 +60,10 @@ fun CheckoutScreen(
     val customer = (session as? SessionState.SignedIn)?.customer
 
     LaunchedEffect(customer?.id) {
-        if (customer != null) viewModel.prefillFrom(customer)
+        if (customer != null) {
+            viewModel.prefillFrom(customer)
+            viewModel.loadAddresses()
+        }
     }
     LaunchedEffect(Unit) { viewModel.refreshCart() }
     LaunchedEffect(state.placedOrderId) {
@@ -170,6 +176,45 @@ fun CheckoutScreen(
                     }
                 }
 
+                if (state.savedAddresses.isNotEmpty() || state.isLoadingAddresses) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(22.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(LocalSkincareSpacing.medium),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Text(
+                                text = "SAVED ADDRESSES",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.tertiary,
+                            )
+                            if (state.isLoadingAddresses && state.savedAddresses.isEmpty()) {
+                                Text(
+                                    text = "Loading saved addresses...",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            state.savedAddresses.forEach { address ->
+                                SavedAddressOption(
+                                    address = address,
+                                    selected = state.selectedAddressId == address.id,
+                                    onClick = { viewModel.selectAddress(address) },
+                                )
+                            }
+                            Text(
+                                text = "Tap an address to fill the form below. You can still edit it for this order.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(22.dp),
@@ -180,6 +225,11 @@ fun CheckoutScreen(
                         modifier = Modifier.padding(LocalSkincareSpacing.medium),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
+                        Text(
+                            text = "DELIVERY DETAILS",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.tertiary,
+                        )
                         DeliveryTextField(
                             value = state.form.recipientName,
                             onValueChange = {
@@ -276,6 +326,75 @@ fun CheckoutScreen(
                 }
                 Text(
                     text = "If anything goes wrong, your bag and details stay as they are.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SavedAddressOption(
+    address: SavedAddress,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(16.dp),
+        color = if (selected) {
+            MaterialTheme.colorScheme.primaryContainer
+        } else {
+            MaterialTheme.colorScheme.surface
+        },
+        border = BorderStroke(
+            width = if (selected) 1.5.dp else 1.dp,
+            color = if (selected) {
+                MaterialTheme.colorScheme.primary
+            } else {
+                MaterialTheme.colorScheme.outline
+            },
+        ),
+    ) {
+        Row(
+            modifier = Modifier.padding(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.Top,
+        ) {
+            Icon(
+                imageVector = Icons.Filled.CheckCircle,
+                contentDescription = null,
+                tint = if (selected) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.outline
+                },
+                modifier = Modifier.size(18.dp),
+            )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    text = if (address.isDefault) {
+                        "${address.displayLabel} · Default"
+                    } else {
+                        address.displayLabel
+                    },
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = "${address.recipientName} · ${address.phone}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = "${address.address}, ${address.subcity}, ${address.woreda}, ${address.city}, ${address.region}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

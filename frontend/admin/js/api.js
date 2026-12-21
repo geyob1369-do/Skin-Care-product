@@ -53,7 +53,7 @@ async function parseErrorResponse(response) {
   );
 }
 
-async function request(path, { method = 'GET', body, query, auth = true, responseType = 'json' } = {}) {
+async function request(path, { method = 'GET', body, formData, query, auth = true, responseType = 'json' } = {}) {
   const headers = { Accept: responseType === 'blob' ? '*/*' : 'application/json' };
   let payload;
 
@@ -61,7 +61,10 @@ async function request(path, { method = 'GET', body, query, auth = true, respons
     const token = getToken();
     if (token) headers.Authorization = `Bearer ${token}`;
   }
-  if (body !== undefined) {
+  if (formData !== undefined) {
+    // Let the browser set the multipart boundary header.
+    payload = formData;
+  } else if (body !== undefined) {
     headers['Content-Type'] = 'application/json';
     payload = JSON.stringify(body);
   }
@@ -125,5 +128,11 @@ export const api = {
   },
   getBlob(path, options = {}) {
     return request(path, { ...options, method: 'GET', responseType: 'blob' });
+  },
+  upload(path, formData, options = {}) {
+    return request(path, { ...options, method: 'POST', formData });
+  },
+  delete(path, options = {}) {
+    return request(path, { ...options, method: 'DELETE' });
   },
 };

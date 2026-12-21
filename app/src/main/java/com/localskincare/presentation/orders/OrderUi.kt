@@ -15,13 +15,25 @@ fun orderStatusLabel(status: String): String = when (status) {
     "pending", "pending_payment" -> "Pending payment"
     "confirmed" -> "Confirmed"
     "processing" -> "Processing"
+    "ready_for_delivery" -> "Ready for delivery"
+    "out_for_delivery" -> "Out for delivery"
     "shipped" -> "Shipped"
     "delivered" -> "Delivered"
     "cancelled" -> "Cancelled"
     "paid" -> "Paid"
+    "submitted" -> "Awaiting review"
+    "under_review" -> "Under review"
+    "failed" -> "Failed"
+    "rejected" -> "Rejected"
     else -> status
         .replace('_', ' ')
         .replaceFirstChar { it.uppercase() }
+}
+
+fun paymentMethodLabel(method: String?): String = when (method) {
+    "bank_transfer" -> "Bank transfer"
+    "online_gateway" -> "Online payment"
+    else -> method?.replace('_', ' ').orEmpty().replaceFirstChar { it.uppercase() }.ifBlank { "Payment" }
 }
 
 @Composable
@@ -40,7 +52,7 @@ fun OrderStatusBadge(
             containerColor = MaterialTheme.colorScheme.primaryContainer
             contentColor = MaterialTheme.colorScheme.primary
         }
-        "shipped" -> {
+        "ready_for_delivery", "out_for_delivery", "shipped" -> {
             containerColor = Color(0xFFE3ECF7)
             contentColor = Color(0xFF2F5D8A)
         }

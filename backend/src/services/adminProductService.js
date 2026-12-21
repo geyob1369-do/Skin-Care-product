@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import { pool } from '../config/database.js';
 import { createHttpError } from '../utils/httpError.js';
 import { logAdminAction } from './auditService.js';
+import { removeProductImageByKey, storageKeyFromImageUrl } from './productImageStorage.js';
 
 const PRODUCT_ADMIN_SELECT = `
   SELECT
@@ -443,6 +444,63 @@ export async function adjustAdminProductStock(
   } finally {
     client.release();
   }
+}
+
+// Deletes a product. Order item rows keep their product-name, price and
+// quantity snapshots (order_items.product_id becomes NULL through the FK), so
+// past orders stay complete. Cart lines and product images are removed.
+export async function deleteAdminProduct(id, adminId, { ipAddress = null } = {}) {
+  const client = await pool.connect();
+  let imageKeys = [];
+  try {
+    await client.query('BEGIN');
+    const existingResult = await client.query(
+      'SELECT id, name, slug FROM products WHERE id = $1 FOR UPDATE',
+      [id]
+    );
+    if (existingResult.rows.length === 0) {
+      throw createHttpError(404, 'Product not found.');
+    }
+    const existing = existingResult.rows[0];
+
+    const imagesResult = await client.query(
+      'SELECT image_url FROM product_images WHERE product_id = $1',
+      [id]
+    );
+    imageKeys = imagesResult.rows
+      .map((row) => storageKeyFromImageUrl(row.image_url))
+      .filter(Boolean);
+
+    // Inventory adjustment rows reference the product with ON DELETE RESTRICT.
+    await client.query('DELETE FROM inventory_adjustments WHERE product_id = $1', [id]);
+    await client.query('DELETE FROM products WHERE id = $1', [id]);
+
+    await logAdminAction(client, {
+      adminId,
+      action: 'product.delete',
+      entityType: 'product',
+      entityId: id,
+      details: { name: existing.name, slug: existing.slug },
+      ipAddress,
+    });
+    await client.query('COMMIT');
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    if (err?.code === '23503') {
+      throw createHttpError(
+        409,
+        'This product is still used by other records and cannot be deleted. Deactivate it instead.'
+      );
+    }
+    throw err;
+  } finally {
+    client.release();
+  }
+
+  for (const key of imageKeys) {
+    await removeProductImageByKey(key);
+  }
+  return { deleted: true, id };
 }
 
 export async function listInventoryAdjustments(productId, { page, limit }) {

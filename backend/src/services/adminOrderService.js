@@ -13,7 +13,9 @@ export const ORDER_STATUSES = Object.freeze([
   'pending_payment',
   'confirmed',
   'processing',
+  'ready_for_delivery',
   'shipped',
+  'out_for_delivery',
   'delivered',
   'cancelled',
 ]);
@@ -32,14 +34,20 @@ export const PAYMENT_METHODS = Object.freeze(['bank_transfer', 'online_gateway']
 
 export const ORDER_SORTS = Object.freeze(['newest', 'oldest']);
 
-// Fulfilment flow: pending -> confirmed -> processing -> shipped -> delivered.
+// Fulfilment flow:
+//   pending -> confirmed -> processing -> ready_for_delivery
+//           -> out_for_delivery -> delivered
+// The older 'shipped' status stays valid for existing rows and as an alias
+// step between processing/ready_for_delivery and delivered.
 // Cancellation is allowed only for unpaid orders without an active payment.
 const ORDER_TRANSITIONS = Object.freeze({
   pending: ['confirmed', 'cancelled'],
   pending_payment: ['confirmed', 'cancelled'],
   confirmed: ['processing'],
-  processing: ['shipped'],
-  shipped: ['delivered'],
+  processing: ['ready_for_delivery', 'shipped'],
+  ready_for_delivery: ['out_for_delivery', 'shipped'],
+  shipped: ['delivered', 'out_for_delivery'],
+  out_for_delivery: ['delivered'],
   delivered: [],
   cancelled: [],
 });

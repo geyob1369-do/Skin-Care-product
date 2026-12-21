@@ -1,12 +1,16 @@
+import { renderBankAccountsPage } from './pages/bank-accounts.js';
 import { renderCategoriesPage } from './pages/categories.js';
+import { renderCustomersPage } from './pages/customers.js';
 import { renderDashboardPage } from './pages/dashboard.js';
+import { renderInventoryPage } from './pages/inventory.js';
 import { renderOrdersPage } from './pages/orders.js';
+import { renderPaymentsPage } from './pages/payments.js';
 import { renderPlaceholderPage } from './pages/placeholder.js';
 import { renderProductsPage } from './pages/products.js';
+import { renderProfilePage } from './pages/profile.js';
+import { renderReconciliationPage } from './pages/reconciliation.js';
 
-// All sidebar sections are listed so the navigation structure is complete.
-// Sections without an implemented page yet use an honest placeholder and will
-// be connected to the real backend in the next steps.
+// Every sidebar section is connected to a real backend-backed page.
 export const NAV_GROUPS = [
   {
     label: 'Overview',
@@ -27,20 +31,20 @@ export const NAV_GROUPS = [
         label: 'Products',
         icon: 'products',
         render: renderProductsPage,
-        summary: 'Product listing, search, details, create, edit and activation.'
+        summary: 'Product listing, search, details, create, edit, images, stock and activation.'
       },
       {
         path: '/categories',
         label: 'Categories',
         icon: 'categories',
         render: renderCategoriesPage,
-        summary: 'Read-only category listing from the public categories endpoint.'
+        summary: 'Create, edit and delete product categories.'
       },
       {
         path: '/inventory',
         label: 'Inventory',
         icon: 'inventory',
-        planned: true,
+        render: renderInventoryPage,
         summary: 'Current stock, stock adjustments and adjustment history.',
       },
     ],
@@ -59,21 +63,21 @@ export const NAV_GROUPS = [
         path: '/payments',
         label: 'Payments',
         icon: 'payments',
-        planned: true,
-        summary: 'Manual payment review, receipts, approvals and rejections.',
+        render: renderPaymentsPage,
+        summary: 'Manual payment review, receipts, approvals, simulated payments and payment records.',
       },
       {
         path: '/bank-accounts',
         label: 'Bank Accounts',
         icon: 'bank',
-        planned: true,
+        render: renderBankAccountsPage,
         summary: 'Bank account listing, creation, editing and status.',
       },
       {
         path: '/reconciliation',
         label: 'Reconciliation',
         icon: 'reconciliation',
-        planned: true,
+        render: renderReconciliationPage,
         summary: 'Payment reconciliation issues and resolution notes.',
       },
     ],
@@ -85,15 +89,15 @@ export const NAV_GROUPS = [
         path: '/customers',
         label: 'Customers',
         icon: 'customers',
-        planned: true,
-        summary: 'Customer overview using the backend endpoints that exist.',
+        render: renderCustomersPage,
+        summary: 'Customer accounts, saved delivery addresses and order history.',
       },
       {
         path: '/profile',
         label: 'Admin Profile',
         icon: 'profile',
-        planned: true,
-        summary: 'Your admin profile, account status and logout.',
+        render: renderProfilePage,
+        summary: 'Your admin profile, account status and other admin accounts.',
       },
     ],
   },

@@ -37,6 +37,8 @@ const PAYMENT_SELECT_COLUMNS = `
   bank_name,
   (receipt_storage_key IS NOT NULL) AS has_receipt,
   receipt_uploaded_at,
+  status_message,
+  rejection_reason,
   created_at,
   updated_at,
   verified_at
@@ -53,9 +55,12 @@ function formatPayment(row) {
     transactionReference: row.transaction_reference ?? null,
     gatewayTransactionId: row.gateway_transaction_id ?? null,
     provider: row.provider ?? null,
+    simulated: row.provider === 'simulated',
     bankName: row.bank_name ?? null,
     hasReceipt: Boolean(row.has_receipt),
     receiptUploadedAt: row.receipt_uploaded_at ?? null,
+    statusMessage: row.status_message ?? null,
+    rejectionReason: row.rejection_reason ?? null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     verifiedAt: row.verified_at ?? null,
@@ -369,7 +374,7 @@ async function runConfirmation(paymentId, { gatewayTransactionId = null } = {}) 
   }
 }
 
-async function markPaymentFailedIfPending(paymentId, message) {
+export async function markPaymentFailedIfPending(paymentId, message) {
   const result = await pool.query(
     `UPDATE payments
      SET status = 'failed', status_message = $2
@@ -377,6 +382,13 @@ async function markPaymentFailedIfPending(paymentId, message) {
     [paymentId, message]
   );
   return result.rowCount === 1;
+}
+
+// Reusable confirmation entry point for the simulated payment flow. It runs
+// the same atomic payment -> order -> history transaction as webhook and
+// manual approval confirmation.
+export async function confirmPaymentAndOrder(paymentId, options = {}) {
+  return runConfirmation(paymentId, options);
 }
 
 export async function listActiveBankAccounts() {

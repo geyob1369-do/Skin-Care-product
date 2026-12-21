@@ -227,6 +227,17 @@ try {
   let dbTomorrow;
   let dbYesterday;
   let stockAfterOrder1;
+  let baselineSummary;
+  let baselineTotalOrders;
+  let baselinePendingOrders;
+  let baselinePendingPaymentOrders;
+  let baselineAwaitingReview;
+  let baselineBankTransferOrders;
+  let baselineOnlineGatewayOrders;
+  let baselineUnderReviewOrders;
+  let baselineTodayOrders;
+  let baselinePastOrders;
+  let baselineFutureOrders;
 
   await step('admin login works and admin order routes reject missing or customer tokens', async () => {
     const health = await request('GET', '/api/health');
@@ -320,6 +331,41 @@ try {
     dbTomorrow = todayRes.rows[0].tomorrow;
     dbYesterday = todayRes.rows[0].yesterday;
 
+    // Snapshot pre-existing rows so the test passes even when demo data is seeded.
+    const baseSummaryRes = await request('GET', '/api/admin/dashboard/summary', {
+      token: adminToken,
+    });
+    assert.equal(baseSummaryRes.status, 200);
+    baselineSummary = baseSummaryRes.data.summary;
+    baselineTotalOrders = baselineSummary.totalOrders;
+    baselinePendingOrders = (
+      await request('GET', '/api/admin/orders?status=pending', { token: adminToken })
+    ).data.pagination.total;
+    baselinePendingPaymentOrders = baselineSummary.ordersPendingPayment;
+    baselineAwaitingReview = (
+      await request('GET', '/api/admin/payments/awaiting-review', { token: adminToken })
+    ).data.pagination.total;
+    baselineBankTransferOrders = (
+      await request('GET', '/api/admin/orders?paymentMethod=bank_transfer', { token: adminToken })
+    ).data.pagination.total;
+    baselineOnlineGatewayOrders = (
+      await request('GET', '/api/admin/orders?paymentMethod=online_gateway', { token: adminToken })
+    ).data.pagination.total;
+    baselineUnderReviewOrders = (
+      await request('GET', '/api/admin/orders?paymentStatus=under_review', { token: adminToken })
+    ).data.pagination.total;
+    baselineTodayOrders = (
+      await request('GET', `/api/admin/orders?dateFrom=${dbToday}&dateTo=${dbToday}`, {
+        token: adminToken,
+      })
+    ).data.pagination.total;
+    baselineFutureOrders = (
+      await request('GET', `/api/admin/orders?dateFrom=${dbTomorrow}`, { token: adminToken })
+    ).data.pagination.total;
+    baselinePastOrders = (
+      await request('GET', `/api/admin/orders?dateTo=${dbYesterday}`, { token: adminToken })
+    ).data.pagination.total;
+
     order1 = await addCartAndCheckout([
       { productId: p1.id, quantity: 2 },
       { productId: p2.id, quantity: 1 },
@@ -361,8 +407,8 @@ try {
     });
     assert.equal(page1.status, 200);
     assert.equal(page1.data.orders.length, 2);
-    assert.equal(page1.data.pagination.total, 3);
-    assert.equal(page1.data.pagination.totalPages, 2);
+    assert.equal(page1.data.pagination.total, baselineTotalOrders + 3);
+    assert.equal(page1.data.pagination.totalPages, Math.ceil((baselineTotalOrders + 3) / 2));
     assert.equal(page1.data.orders[0].id, order3.id, 'Newest order should be first');
     assert.equal(page1.data.orders[1].id, order2.id);
 
@@ -370,14 +416,17 @@ try {
       token: adminToken,
     });
     assert.equal(page2.status, 200);
-    assert.equal(page2.data.orders.length, 1);
+    assert.ok(page2.data.orders.length >= 1);
     assert.equal(page2.data.orders[0].id, order1.id);
 
-    const oldest = await request('GET', '/api/admin/orders?sort=oldest&limit=10', {
+    const oldest = await request('GET', '/api/admin/orders?sort=oldest&limit=100', {
       token: adminToken,
     });
     assert.equal(oldest.status, 200);
-    assert.equal(oldest.data.orders[0].id, order1.id);
+    const oldestTestIds = oldest.data.orders
+      .filter((o) => [order1.id, order2.id, order3.id].includes(o.id))
+      .map((o) => o.id);
+    assert.deepEqual(oldestTestIds, [order1.id, order2.id, order3.id]);
 
     const row = page2.data.orders[0];
     assert.equal(row.orderReference, order1.orderReference);
@@ -535,14 +584,14 @@ try {
       token: adminToken,
     });
     assert.equal(awaiting.status, 200);
-    assert.equal(awaiting.data.pagination.total, 1);
+    assert.equal(awaiting.data.pagination.total, baselineAwaitingReview + 1);
     assert.equal(awaiting.data.payments[0].id, payment1.id);
 
     const byStatus = await request('GET', '/api/admin/orders?status=pending', {
       token: adminToken,
     });
     assert.equal(byStatus.status, 200);
-    assert.equal(byStatus.data.pagination.total, 3);
+    assert.equal(byStatus.data.pagination.total, baselinePendingOrders + 3);
 
     const byPaymentStatus = await request(
       'GET',
@@ -550,7 +599,7 @@ try {
       { token: adminToken }
     );
     assert.equal(byPaymentStatus.status, 200);
-    assert.equal(byPaymentStatus.data.pagination.total, 1);
+    assert.equal(byPaymentStatus.data.pagination.total, baselineUnderReviewOrders + 1);
     assert.equal(byPaymentStatus.data.orders[0].id, order1.id);
     assert.equal(byPaymentStatus.data.orders[0].payment.status, 'under_review');
 
@@ -560,18 +609,18 @@ try {
       { token: adminToken }
     );
     assert.equal(byMethod.status, 200);
-    assert.equal(byMethod.data.pagination.total, 1);
+    assert.equal(byMethod.data.pagination.total, baselineBankTransferOrders + 1);
     assert.equal(byMethod.data.orders[0].id, order1.id);
 
     const noOnline = await request('GET', '/api/admin/orders?paymentMethod=online_gateway', {
       token: adminToken,
     });
     assert.equal(noOnline.status, 200);
-    assert.equal(noOnline.data.pagination.total, 0);
+    assert.equal(noOnline.data.pagination.total, baselineOnlineGatewayOrders);
 
     const combined = await request(
       'GET',
-      '/api/admin/orders?status=pending&paymentStatus=under_review&paymentMethod=bank_transfer',
+      '/api/admin/orders?status=pending&paymentStatus=under_review&paymentMethod=bank_transfer&search=Seven%20Buyer',
       { token: adminToken }
     );
     assert.equal(combined.status, 200);
@@ -584,19 +633,19 @@ try {
       { token: adminToken }
     );
     assert.equal(todayRange.status, 200);
-    assert.equal(todayRange.data.pagination.total, 3);
+    assert.equal(todayRange.data.pagination.total, baselineTodayOrders + 3);
 
     const future = await request('GET', `/api/admin/orders?dateFrom=${dbTomorrow}`, {
       token: adminToken,
     });
     assert.equal(future.status, 200);
-    assert.equal(future.data.pagination.total, 0);
+    assert.equal(future.data.pagination.total, baselineFutureOrders);
 
     const past = await request('GET', `/api/admin/orders?dateTo=${dbYesterday}`, {
       token: adminToken,
     });
     assert.equal(past.status, 200);
-    assert.equal(past.data.pagination.total, 0);
+    assert.equal(past.data.pagination.total, baselinePastOrders);
   });
 
   await step('receipt is private and viewable only with an admin token', async () => {
@@ -890,18 +939,21 @@ try {
     });
     assert.equal(summaryRes.status, 200);
     const summary = summaryRes.data.summary;
-    assert.equal(summary.totalOrders, 3);
-    assert.equal(summary.ordersPending, 1);
-    assert.equal(summary.ordersPendingPayment, 1);
-    assert.equal(summary.ordersConfirmed, 0);
-    assert.equal(summary.ordersProcessing, 0);
-    assert.equal(summary.ordersShipped, 0);
-    assert.equal(summary.ordersDelivered, 1);
-    assert.equal(summary.ordersCancelled, 1);
-    assert.equal(summary.paymentsAwaitingReview, 0);
-    assert.equal(summary.pendingPayments, 0);
-    assert.equal(summary.verifiedPaidOrders, 1);
-    assert.equal(summary.verifiedRevenue, order1.total);
+    assert.equal(summary.totalOrders, baselineSummary.totalOrders + 3);
+    assert.equal(summary.ordersPending, baselineSummary.ordersPending + 1);
+    assert.equal(summary.ordersPendingPayment, baselinePendingPaymentOrders + 1);
+    assert.equal(summary.ordersConfirmed, baselineSummary.ordersConfirmed);
+    assert.equal(summary.ordersProcessing, baselineSummary.ordersProcessing);
+    assert.equal(summary.ordersShipped, baselineSummary.ordersShipped);
+    assert.equal(summary.ordersDelivered, baselineSummary.ordersDelivered + 1);
+    assert.equal(summary.ordersCancelled, baselineSummary.ordersCancelled + 1);
+    assert.equal(summary.paymentsAwaitingReview, baselineSummary.paymentsAwaitingReview);
+    assert.equal(summary.pendingPayments, baselineSummary.pendingPayments);
+    assert.equal(summary.verifiedPaidOrders, baselineSummary.verifiedPaidOrders + 1);
+    assert.equal(
+      roundMoney(summary.verifiedRevenue),
+      roundMoney(baselineSummary.verifiedRevenue + order1.total)
+    );
     assert.ok(summary.totalProducts >= 1);
     assert.ok(summary.totalCustomers >= 1);
 
@@ -924,7 +976,7 @@ try {
       token: adminToken,
     });
     assert.equal(awaitingAfter.status, 200);
-    assert.equal(awaitingAfter.data.pagination.total, 0);
+    assert.equal(awaitingAfter.data.pagination.total, baselineAwaitingReview);
 
     const productsRes = await request('GET', '/api/admin/products?limit=5', {
       token: adminToken,

@@ -13,7 +13,10 @@
     "db:seed": "node src/scripts/seedDatabase.js",
     "test:cart-orders": "node src/scripts/testCartOrders.js",
     "test:admin-orders": "node src/scripts/testAdminOrders.js",
-    "admin:create": "node src/scripts/createAdmin.js"
+    "test:customer-workflow": "node src/scripts/testCustomerWorkflow.js",
+    "test:admin-management": "node src/scripts/testAdminManagement.js",
+    "admin:create": "node src/scripts/createAdmin.js",
+    "demo:seed": "node src/scripts/seedDemoData.js"
   },
   "engines": {
     "node": ">=18"

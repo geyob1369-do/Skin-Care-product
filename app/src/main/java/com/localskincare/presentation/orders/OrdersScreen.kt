@@ -180,6 +180,17 @@ private fun OrderCard(
                 )
                 OrderStatusBadge(order.status)
             }
+            order.payment?.let { payment ->
+                Text(
+                    text = if (payment.simulated || payment.provider == "simulated") {
+                        "Simulated payment (demo) · ${orderStatusLabel(payment.status)}"
+                    } else {
+                        "${paymentMethodLabel(payment.paymentMethod)} · ${orderStatusLabel(payment.status)}"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,

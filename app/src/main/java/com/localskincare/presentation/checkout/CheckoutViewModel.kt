@@ -8,6 +8,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.localskincare.core.AppContainer
 import com.localskincare.core.FormValidation
 import com.localskincare.data.remote.ApiException
+import com.localskincare.data.repository.AddressRepository
 import com.localskincare.data.repository.AuthRepository
 import com.localskincare.data.repository.CartRepository
 import com.localskincare.data.repository.CartState
@@ -15,6 +16,7 @@ import com.localskincare.data.repository.OrderRepository
 import com.localskincare.data.repository.SessionState
 import com.localskincare.models.CustomerProfile
 import com.localskincare.models.DeliveryInput
+import com.localskincare.models.SavedAddress
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -49,12 +51,16 @@ data class CheckoutUiState(
     val isSubmitting: Boolean = false,
     val submitError: String? = null,
     val placedOrderId: Int? = null,
+    val savedAddresses: List<SavedAddress> = emptyList(),
+    val selectedAddressId: Int? = null,
+    val isLoadingAddresses: Boolean = false,
 )
 
 class CheckoutViewModel(
     private val orderRepository: OrderRepository,
     private val cartRepository: CartRepository,
     private val authRepository: AuthRepository,
+    private val addressRepository: AddressRepository,
 ) : ViewModel() {
     val session: StateFlow<SessionState> = authRepository.session
     val cartState: StateFlow<CartState> = cartRepository.state
@@ -81,6 +87,56 @@ class CheckoutViewModel(
         viewModelScope.launch { cartRepository.refresh() }
     }
 
+    /** Loads saved addresses and pre-selects the default one when the form is empty. */
+    fun loadAddresses() {
+        if (_state.value.isLoadingAddresses) return
+        viewModelScope.launch {
+            _state.update { it.copy(isLoadingAddresses = true) }
+            try {
+                val addresses = addressRepository.addresses()
+                _state.update { current ->
+                    val currentState = current.copy(
+                        isLoadingAddresses = false,
+                        savedAddresses = addresses,
+                        selectedAddressId = current.selectedAddressId
+                            ?.takeIf { id -> addresses.any { it.id == id } },
+                    )
+                    val shouldAutoSelect = currentState.selectedAddressId == null &&
+                        currentState.form.address.isBlank()
+                    if (shouldAutoSelect && addresses.isNotEmpty()) {
+                        val preferred = addresses.firstOrNull { it.isDefault } ?: addresses.first()
+                        currentState.withAddressApplied(preferred)
+                    } else {
+                        currentState
+                    }
+                }
+            } catch (_: Exception) {
+                _state.update { it.copy(isLoadingAddresses = false) }
+            }
+        }
+    }
+
+    /** Copies a saved address into the delivery form. */
+    fun selectAddress(address: SavedAddress) {
+        _state.update { it.withAddressApplied(address) }
+    }
+
+    private fun CheckoutUiState.withAddressApplied(address: SavedAddress): CheckoutUiState = copy(
+        selectedAddressId = address.id,
+        fieldErrors = emptyMap(),
+        submitError = null,
+        form = form.copy(
+            recipientName = address.recipientName,
+            phone = address.phone,
+            region = address.region,
+            city = address.city,
+            subcity = address.subcity,
+            woreda = address.woreda,
+            address = address.address,
+            instructions = address.instructions.orEmpty(),
+        ),
+    )
+
     fun onFieldChange(field: DeliveryField, value: String) {
         _state.update { current ->
             val form = when (field) {
@@ -95,6 +151,7 @@ class CheckoutViewModel(
             }
             current.copy(
                 form = form,
+                selectedAddressId = null,
                 fieldErrors = current.fieldErrors - field,
                 submitError = null,
             )
@@ -189,6 +246,7 @@ class CheckoutViewModel(
                     orderRepository = container.orderRepository,
                     cartRepository = container.cartRepository,
                     authRepository = container.authRepository,
+                    addressRepository = container.addressRepository,
                 )
             }
         }

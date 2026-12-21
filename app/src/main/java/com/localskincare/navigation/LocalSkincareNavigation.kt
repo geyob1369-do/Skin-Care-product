@@ -25,6 +25,8 @@ import com.localskincare.navigation.AppDestination.Categories
 import com.localskincare.navigation.AppDestination.Home
 import com.localskincare.navigation.AppDestination.Orders
 import com.localskincare.navigation.AppDestination.Profile
+import com.localskincare.presentation.addresses.AddressesScreen
+import com.localskincare.presentation.addresses.AddressesViewModel
 import com.localskincare.presentation.cart.CartScreen
 import com.localskincare.presentation.cart.CartViewModel
 import com.localskincare.presentation.catalog.CatalogScreen
@@ -37,6 +39,8 @@ import com.localskincare.presentation.orders.OrderDetailsScreen
 import com.localskincare.presentation.orders.OrderDetailsViewModel
 import com.localskincare.presentation.orders.OrdersScreen
 import com.localskincare.presentation.orders.OrdersViewModel
+import com.localskincare.presentation.payment.PaymentScreen
+import com.localskincare.presentation.payment.PaymentViewModel
 import com.localskincare.presentation.products.ProductDetailsScreen
 import com.localskincare.presentation.profile.ProfileScreen
 import com.localskincare.presentation.profile.SessionViewModel
@@ -58,7 +62,10 @@ fun LocalSkincareNavigation() {
         ProductRoutes.ProductDetailsPattern ->
             backStackEntry?.arguments?.getString("source") ?: Home.route
         ProductRoutes.Checkout -> Cart.route
-        ProductRoutes.OrderDetailsPattern -> Orders.route
+        ProductRoutes.OrderDetailsPattern,
+        ProductRoutes.PaymentPattern,
+        -> Orders.route
+        ProductRoutes.Addresses -> Profile.route
         else -> AppDestination.entries.firstOrNull { destination ->
             currentDestination?.hierarchy?.any { it.route == destination.route } == true
         }?.route
@@ -209,6 +216,36 @@ fun LocalSkincareNavigation() {
                     viewModel = detailsViewModel,
                     onBack = { navController.popBackStack() },
                     onSignIn = { navController.navigateTo(Profile) },
+                    onPayOrder = {
+                        navController.navigate(ProductRoutes.payment(orderId))
+                    },
+                )
+            }
+            composable(
+                route = ProductRoutes.PaymentPattern,
+                arguments = listOf(
+                    navArgument("orderId") { type = NavType.IntType },
+                ),
+            ) { entry ->
+                val orderId = entry.arguments?.getInt("orderId") ?: 0
+                val paymentViewModel: PaymentViewModel =
+                    viewModel(factory = PaymentViewModel.factory(container, orderId))
+                PaymentScreen(
+                    viewModel = paymentViewModel,
+                    onBack = { navController.popBackStack() },
+                    onSignIn = { navController.navigateTo(Profile) },
+                    onDone = {
+                        navController.popBackStack()
+                    },
+                )
+            }
+            composable(ProductRoutes.Addresses) {
+                val addressesViewModel: AddressesViewModel =
+                    viewModel(factory = AddressesViewModel.factory(container))
+                AddressesScreen(
+                    viewModel = addressesViewModel,
+                    onBack = { navController.popBackStack() },
+                    onSignIn = { navController.navigateTo(Profile) },
                 )
             }
             composable(Profile.route) {
@@ -217,6 +254,7 @@ fun LocalSkincareNavigation() {
                 ProfileScreen(
                     sessionViewModel = sessionViewModel,
                     onOpenOrders = { navController.navigateTo(Orders) },
+                    onOpenAddresses = { navController.navigate(ProductRoutes.Addresses) },
                 )
             }
         }

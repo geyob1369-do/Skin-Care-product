@@ -26,10 +26,12 @@ import {
 const PAGE_LIMIT = 10;
 
 const ORDER_STATUS_OPTIONS = [
-  ['pending', 'Pending'],
+  ['pending', 'Pending payment'],
   ['confirmed', 'Confirmed'],
-  ['processing', 'Processing'],
-  ['shipped', 'Shipped'],
+  ['processing', 'Processing (preparing)'],
+  ['ready_for_delivery', 'Ready for delivery'],
+  ['out_for_delivery', 'Out for delivery'],
+  ['shipped', 'Shipped (legacy)'],
   ['delivered', 'Delivered'],
   ['cancelled', 'Cancelled'],
   ['pending_payment', 'Pending payment (legacy)'],
@@ -57,7 +59,9 @@ const PAYMENT_METHOD_VALUES = PAYMENT_METHOD_OPTIONS.map(([value]) => value);
 
 const TRANSITION_LABELS = {
   confirmed: 'Mark as confirmed',
-  processing: 'Start processing',
+  processing: 'Start preparing',
+  ready_for_delivery: 'Mark ready for delivery',
+  out_for_delivery: 'Mark out for delivery',
   shipped: 'Mark as shipped',
   delivered: 'Mark as delivered',
   cancelled: 'Cancel order',
@@ -265,6 +269,7 @@ function openRejectDialog({ payment, orderReference, onRejected }) {
 
 function renderPaymentCard(payment, order) {
   const isBank = payment.paymentMethod === 'bank_transfer';
+  const isSimulated = payment.simulated || payment.provider === 'simulated';
   const activeStatuses = ['pending', 'submitted', 'under_review'];
   const canReview = isBank && activeStatuses.includes(payment.status);
   const receiptMeta = payment.hasReceipt
@@ -278,7 +283,7 @@ function renderPaymentCard(payment, order) {
       <div class="payment-card__head">
         <div>
           <div class="cell-strong">Payment #${escapeHtml(payment.id)}</div>
-          <div class="cell-sub">${escapeHtml(formatStatus(payment.paymentMethod))} · ${escapeHtml(formatMoney(payment.amount, payment.currency || 'ETB'))}</div>
+          <div class="cell-sub">${isSimulated ? 'SIMULATED online payment (DEMO)' : escapeHtml(formatStatus(payment.paymentMethod))} · ${escapeHtml(formatMoney(payment.amount, payment.currency || 'ETB'))}</div>
         </div>
         <div class="cluster">
           ${statusBadge(payment.status)}
@@ -292,7 +297,9 @@ function renderPaymentCard(payment, order) {
                       : payment.status === 'rejected'
                         ? 'Rejected by reviewer'
                         : 'No review action available'
-                    : 'Online payments are confirmed only by verified gateway webhooks.'
+                    : isSimulated
+                      ? 'SIMULATED PAYMENT record for the academic demo. Only a verified webhook or admin approval can mark a payment paid.'
+                      : 'Online payments are confirmed only by verified gateway webhooks.'
                 )}</span>`
           }
         </div>
@@ -473,6 +480,11 @@ function renderOrderDetail(order) {
 
     <div class="detail-section">
       <h3 class="detail-section__title">${icon('receipt', 18)} Payment information</h3>
+      ${
+        payments.some((payment) => payment.simulated || payment.provider === 'simulated')
+          ? `<div class="info-banner info-banner--warning">${icon('info', 18)}<div><strong>SIMULATED PAYMENT (DEMO):</strong> simulated online payments are an academic demonstration. No real bank or gateway transaction happened.</div></div>`
+          : ''
+      }
       ${
         payments.length
           ? `<div class="payment-list">${payments.map((payment) => renderPaymentCard(payment, order)).join('')}</div>`

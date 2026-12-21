@@ -123,7 +123,12 @@ function recentPaymentsTable(payments, currency) {
                     <div class="cell-strong">${escapeHtml(customerName)}</div>
                     ${customerEmail ? `<div class="cell-sub">${escapeHtml(customerEmail)}</div>` : ''}
                   </td>
-                  <td class="cell-nowrap">${escapeHtml(formatStatus(payment.paymentMethod))}</td>
+                  <td class="cell-nowrap">${escapeHtml(
+                    String(payment.provider || '').toLowerCase() === 'simulated' ||
+                      String(payment.provider || '').toLowerCase() === 'demo'
+                      ? 'Simulated (DEMO)'
+                      : formatStatus(payment.paymentMethod)
+                  )}</td>
                   <td>${statusBadge(payment.status)}</td>
                   <td class="cell-right cell-nowrap">${escapeHtml(formatMoney(payment.amount, payment.currency || currency))}</td>
                   <td class="cell-nowrap">${escapeHtml(formatDateTime(payment.createdAt))}</td>
@@ -183,16 +188,23 @@ function renderSummary(data) {
         ${summaryCard({
           label: 'Processing orders',
           value: formatNumber(summary.ordersProcessing ?? 0),
-          meta: 'Orders being prepared for dispatch',
+          meta: 'Orders being prepared in the store',
           iconName: 'inventory',
           href: '#/orders?status=processing',
         })}
         ${summaryCard({
-          label: 'Shipped orders',
-          value: formatNumber(summary.ordersShipped ?? 0),
-          meta: 'Orders sent for delivery',
+          label: 'Ready for delivery',
+          value: formatNumber(summary.ordersReadyForDelivery ?? 0),
+          meta: 'Packed and ready to leave the store',
+          iconName: 'inventory',
+          href: '#/orders?status=ready_for_delivery',
+        })}
+        ${summaryCard({
+          label: 'Out for delivery',
+          value: formatNumber((summary.ordersOutForDelivery ?? 0) + (summary.ordersShipped ?? 0)),
+          meta: `<strong>${escapeHtml(formatNumber(summary.ordersOutForDelivery ?? 0))}</strong> out for delivery · <strong>${escapeHtml(formatNumber(summary.ordersShipped ?? 0))}</strong> legacy shipped`,
           iconName: 'orders',
-          href: '#/orders?status=shipped',
+          href: '#/orders?status=out_for_delivery',
         })}
         ${summaryCard({
           label: 'Delivered orders',
@@ -219,6 +231,7 @@ function renderSummary(data) {
           value: formatNumber(summary.totalCustomers ?? 0),
           meta: 'Registered customer accounts',
           iconName: 'customers',
+          href: '#/customers',
         })}
         ${summaryCard({
           label: 'Pending payments',

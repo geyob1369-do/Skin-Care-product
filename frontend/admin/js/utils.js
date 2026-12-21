@@ -66,8 +66,11 @@ const STATUS_LABELS = {
   pending: 'Pending',
   confirmed: 'Confirmed',
   processing: 'Processing',
+  ready_for_delivery: 'Ready for delivery',
   shipped: 'Shipped',
+  out_for_delivery: 'Out for delivery',
   delivered: 'Delivered',
+  simulated: 'Simulated (DEMO)',
   paid: 'Paid',
   rejected: 'Rejected',
   failed: 'Failed',
@@ -102,7 +105,9 @@ const STATUS_TONES = {
   pending_payment: 'amber',
   pending: 'amber',
   processing: 'amber',
+  ready_for_delivery: 'amber',
   shipped: 'terracotta',
+  out_for_delivery: 'terracotta',
   submitted: 'amber',
   under_review: 'terracotta',
   open: 'terracotta',
@@ -130,9 +135,15 @@ export function stockBadge(quantity) {
 }
 
 export function getInitials(name, email = '') {
-  const source = String(name || email || 'Admin').trim();
-  if (!source) return 'A';
-  const parts = source.split(/\s+/).filter(Boolean);
+  const raw = String(name || email || 'Admin')
+    .replace(/\([^)]*\)/g, ' ')
+    .trim();
+  const source = raw || String(name || email || 'Admin').trim();
+  const parts = source
+    .split(/\s+/)
+    .map((part) => part.replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9]+$/g, ''))
+    .filter(Boolean);
+  if (parts.length === 0) return 'A';
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }

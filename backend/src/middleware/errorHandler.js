@@ -5,11 +5,17 @@ export function errorHandler(err, req, res, next) {
     const status = err.code === 'LIMIT_FILE_SIZE' ? 413 : 400;
     let message = 'Invalid file upload.';
     if (err.code === 'LIMIT_FILE_SIZE') {
-      message = 'Receipt file is too large. Maximum size is 5 MB.';
+      message =
+        err.field === 'receipt' || !err.field
+          ? 'Receipt file is too large. Maximum size is 5 MB.'
+          : 'Image file is too large. Maximum size is 5 MB.';
     } else if (err.code === 'LIMIT_UNEXPECTED_FILE') {
-      message = 'Unexpected file field. Use the "receipt" field.';
+      message =
+        err.field === 'image' || String(err.field || '').includes('image')
+          ? 'Unexpected file field. Use the "image" field.'
+          : 'Unexpected file field. Use the "receipt" field.';
     } else if (err.code === 'LIMIT_FILE_COUNT') {
-      message = 'Only one receipt file is allowed.';
+      message = 'Only one file is allowed.';
     }
     return res.status(status).json({
       error: { status, message },

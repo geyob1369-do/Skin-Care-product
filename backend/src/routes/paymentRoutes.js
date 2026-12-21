@@ -2,9 +2,11 @@ import { Router } from 'express';
 import { requireAuth } from '../middleware/auth.js';
 import { receiptUpload } from '../middleware/receiptUpload.js';
 import {
+  completeSimulatedPaymentHandler,
   getPaymentHandler,
   getReceiptHandler,
   initOnlinePaymentHandler,
+  initiateSimulatedPaymentHandler,
   listBankAccountsHandler,
   listPaymentsHandler,
   submitBankTransferHandler,
@@ -22,6 +24,11 @@ router.post('/webhooks/:provider', webhookHandler);
 router.get('/bank-transfer/accounts', requireAuth, listBankAccountsHandler);
 router.post('/bank-transfer', requireAuth, submitBankTransferHandler);
 router.post('/online', requireAuth, initOnlinePaymentHandler);
+
+// SIMULATED PAYMENT (academic demonstration only). No real bank or gateway is
+// contacted by these endpoints.
+router.post('/simulated/initiate', requireAuth, initiateSimulatedPaymentHandler);
+router.post('/simulated/:paymentId/complete', requireAuth, completeSimulatedPaymentHandler);
 
 router.get('/:paymentId/receipt', requireAuth, getReceiptHandler);
 router.post(

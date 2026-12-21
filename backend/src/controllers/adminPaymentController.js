@@ -9,12 +9,62 @@ import {
 import {
   getAdminPaymentById,
   getAdminReceiptFile,
+  listAdminPayments,
   listPaymentsAwaitingReview,
 } from '../services/adminPaymentService.js';
 import {
   approveManualPayment,
   rejectManualPayment,
 } from '../services/paymentService.js';
+
+const PAYMENT_STATUSES = [
+  'pending',
+  'submitted',
+  'under_review',
+  'paid',
+  'failed',
+  'rejected',
+  'refunded',
+];
+const PAYMENT_METHODS = ['bank_transfer', 'online_gateway'];
+const PAYMENT_PROVIDERS = ['simulated', 'chapa'];
+
+export async function listAdminPaymentsHandler(req, res) {
+  const page = parseIntegerQuery(req.query.page, 'page', {
+    fallback: 1,
+    min: 1,
+    max: 1000000,
+  });
+  const limit = parseIntegerQuery(req.query.limit, 'limit', {
+    fallback: 20,
+    min: 1,
+    max: 100,
+  });
+  const statusRaw = singleQueryValue(req.query.status, 'status')?.trim().toLowerCase() || '';
+  const methodRaw = singleQueryValue(req.query.paymentMethod, 'paymentMethod')?.trim().toLowerCase() || '';
+  const providerRaw = singleQueryValue(req.query.provider, 'provider')?.trim().toLowerCase() || '';
+  const search = singleQueryValue(req.query.search, 'search')?.trim() || undefined;
+
+  if (statusRaw && !PAYMENT_STATUSES.includes(statusRaw)) {
+    throw createHttpError(400, `Query parameter "status" must be one of: ${PAYMENT_STATUSES.join(', ')}.`);
+  }
+  if (methodRaw && !PAYMENT_METHODS.includes(methodRaw)) {
+    throw createHttpError(400, `Query parameter "paymentMethod" must be one of: ${PAYMENT_METHODS.join(', ')}.`);
+  }
+  if (providerRaw && !PAYMENT_PROVIDERS.includes(providerRaw)) {
+    throw createHttpError(400, `Query parameter "provider" must be one of: ${PAYMENT_PROVIDERS.join(', ')}.`);
+  }
+
+  const result = await listAdminPayments({
+    page,
+    limit,
+    status: statusRaw || undefined,
+    paymentMethod: methodRaw || undefined,
+    provider: providerRaw || undefined,
+    search,
+  });
+  res.status(200).json(result);
+}
 
 export async function listAwaitingReviewPaymentsHandler(req, res) {
   const page = parseIntegerQuery(req.query.page, 'page', {

@@ -7,10 +7,19 @@ import kotlinx.serialization.json.Json
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.IOException
+
+/** One binary part for a multipart/form-data upload (for example a receipt). */
+class MultipartPart(
+    val fieldName: String,
+    val fileName: String,
+    val contentType: String,
+    val bytes: ByteArray,
+)
 
 @OptIn(ExperimentalSerializationApi::class)
 val ApiJson: Json = Json {
@@ -50,6 +59,23 @@ class ApiClient(
 
     suspend fun delete(path: String): String =
         execute(requestBuilder(path).delete())
+
+    /** Sends multipart/form-data. OkHttp sets the boundary header. */
+    suspend fun postMultipart(path: String, parts: List<MultipartPart>): String {
+        val body = MultipartBody.Builder()
+            .setType(MultipartBody.FORM)
+            .apply {
+                parts.forEach { part ->
+                    addFormDataPart(
+                        part.fieldName,
+                        part.fileName,
+                        part.bytes.toRequestBody(part.contentType.toMediaType()),
+                    )
+                }
+            }
+            .build()
+        return execute(requestBuilder(path).post(body))
+    }
 
     private fun requestBuilder(
         path: String,
