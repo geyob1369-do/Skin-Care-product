@@ -4,3 +4,7 @@
 local.properties
 .idea/
 *.iml
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
