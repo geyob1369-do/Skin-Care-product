@@ -1,12 +1,17 @@
 package com.localskincare.data.repository
 
 import com.localskincare.data.remote.ApiException
+import com.localskincare.data.remote.InitiateChapaRequestDto
 import com.localskincare.data.remote.PaymentApi
 import com.localskincare.data.remote.SimulatedCompleteResponseDto
 import com.localskincare.data.remote.SimulatedInitiateResponseDto
 import com.localskincare.data.remote.SubmitBankTransferRequestDto
 import com.localskincare.data.remote.toModel
 import com.localskincare.models.BankAccountInfo
+import com.localskincare.models.ChapaInitiateInfo
+import com.localskincare.models.ChapaMethodInfo
+import com.localskincare.models.ChapaOptions
+import com.localskincare.models.ChapaVerifyInfo
 import com.localskincare.models.PaymentInfo
 
 /** A receipt image chosen on the device, ready to upload. */
@@ -58,6 +63,59 @@ class PaymentRepository(
         handleApi {
             api.completeSimulated(paymentId, result)
         }
+
+    // ---------- Chapa hosted checkout (test mode) ----------
+
+    suspend fun chapaOptions(): ChapaOptions = handleApi {
+        val response = api.chapaMethods()
+        ChapaOptions(
+            configured = response.configured,
+            methods = response.methods.map {
+                ChapaMethodInfo(
+                    slug = it.slug,
+                    name = it.name,
+                    logo = it.logo,
+                    isMobileMoney = it.isMobileMoney,
+                    minAmount = it.minAmount,
+                    maxAmount = it.maxAmount,
+                )
+            },
+        )
+    }
+
+    /** Starts a Chapa payment for the order. The amount comes from the server. */
+    suspend fun initiateChapa(orderId: Int, preferredMethods: List<String>?): ChapaInitiateInfo =
+        handleApi {
+            val response = api.initiateChapa(
+                InitiateChapaRequestDto(
+                    orderId = orderId,
+                    preferredPaymentMethods = preferredMethods?.takeIf { it.isNotEmpty() },
+                ),
+            )
+            ChapaInitiateInfo(
+                payment = response.payment.toModel(),
+                checkoutUrl = response.checkoutUrl,
+                providerReference = response.providerReference,
+                expiresAt = response.expiresAt,
+            )
+        }
+
+    /** Asks the backend to check the payment with Chapa. This never marks paid locally. */
+    suspend fun verifyChapa(paymentId: Int): ChapaVerifyInfo = handleApi {
+        val response = api.verifyChapa(paymentId)
+        ChapaVerifyInfo(
+            outcome = response.outcome,
+            issueType = response.issueType,
+            reason = response.reason,
+            payment = response.payment.toModel(),
+            orderStatus = response.order?.status,
+        )
+    }
+
+    /** Cancels a pending Chapa attempt so the customer can try again or choose another method. */
+    suspend fun cancelChapa(paymentId: Int): PaymentInfo = handleApi {
+        api.cancelChapa(paymentId).payment.toModel()
+    }
 
     private suspend fun <T> handleApi(block: suspend () -> T): T = try {
         block()

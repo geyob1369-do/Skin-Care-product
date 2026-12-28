@@ -1,0 +1,13 @@
+
+> local-skincare-backend@1.0.0 test:admin-management
+> node src/scripts/testAdminManagement.js
+
+◇ injected env (9) from .env
+PASS  admin login and authorization protect the new management endpoints
+PASS  categories can be created, edited and deleted, but a category with products is protected
+PASS  product images can be uploaded, served publicly, reordered and deleted
+PASS  admin customer directory lists, searches and shows customer details with orders
+PASS  admin payment records list all payments with filters for manual and simulated payments
+PASS  public catalog and admin dashboard still reflect the real database
+
+6 passed, 0 failed

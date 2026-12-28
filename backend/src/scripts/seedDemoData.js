@@ -72,8 +72,8 @@ async function seedDemoData() {
     if (existingCustomer.rows.length === 0) {
       const hash = await bcrypt.hash(DEMO_CUSTOMER.password, BCRYPT_ROUNDS);
       await client.query(
-        `INSERT INTO customers (full_name, email, phone, password_hash)
-         VALUES ($1, $2, $3, $4)`,
+        `INSERT INTO customers (full_name, email, phone, password_hash, email_verified, email_verified_at)
+         VALUES ($1, $2, $3, $4, TRUE, NOW())`,
         [DEMO_CUSTOMER.fullName, DEMO_CUSTOMER.email, DEMO_CUSTOMER.phone, hash]
       );
       customerStatus = 'created';

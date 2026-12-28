@@ -1,0 +1,48 @@
+
+> local-skincare-backend@1.0.0 test:chapa
+> node src/scripts/testChapa.js
+
+◇ injected env (10) from .env
+PASS AC-01 Registration creates an account and returns a token without sending a verification email
+PASS AC-02 A customer with an unverified email can log in and place an order
+PASS AC-03 Duplicate registration returns 409 and a wrong password returns 401
+PASS AC-04 An unverified customer can read and update the profile
+PASS AC-05 The email verification and landing page routes are removed
+PASS CH-01 Chapa payment methods endpoint requires customer authentication
+PASS CH-02 Enabled ETB payment methods are retrieved from Chapa (Telebirr and others)
+PASS CH-03 Chapa initialization requires customer auth and order ownership
+PASS CH-04 Initialization uses the server-side ETB amount and stores the attempt details
+PASS CH-05 Chapa request carries correct cents, ETB currency, idempotency key and preferred methods; client amount is ignored
+PASS CH-06 Unavailable preferred payment methods are rejected before calling Chapa
+PASS CH-07 A second initialization while a payment is pending returns 409
+Online payment initialization failed: PROCESSING_FAILED
+PASS CH-08 Failed initialization is marked failed, retries with the same idempotency key, and a new attempt uses a new key
+PASS CH-09 A pending verification keeps the payment and order pending (return flow alone never marks paid)
+PASS CH-10 Verified Chapa success marks the payment paid and confirms the order without double stock deduction
+PASS CH-11 Repeated verification of a paid payment does not change state or duplicate history
+PASS CH-12 A failed Chapa payment is recorded and a new attempt can be started
+PASS CH-13 A cancelled Chapa payment is recorded as failed with a cancellation message
+PASS CH-14 A verified amount mismatch never marks the order paid and opens a reconciliation issue
+PASS CH-15 A verified currency mismatch never marks the order paid
+PASS CH-16 A verified merchant reference mismatch never marks the order paid
+PASS CH-17 Webhook with an invalid or missing signature is rejected
+PASS CH-18 A signed success webhook verifies with Chapa, confirms the order and records the event
+PASS CH-19 A retried webhook with the same body is acknowledged as a duplicate without reprocessing
+PASS CH-20 A success webhook whose Chapa verification is still pending does not confirm the order
+PASS CH-21 A success webhook whose Chapa verification reports failure does not confirm the order
+PASS CH-22 An out-of-order failure event resolves by verification, and a late failure cannot undo a verified payment
+PASS CH-23 Webhooks from a different environment (mode live) are rejected
+PASS CH-24 Webhook amount and currency must match the payment record
+PASS CH-25 A signed webhook for an unknown transaction reference is rejected
+PASS CH-26 Signed non-payment webhook events are acknowledged and ignored
+PASS CH-27 A customer can cancel a pending Chapa attempt so a new attempt can start
+PASS CH-28 Verification and cancellation are owner-only and admin endpoints reject customer tokens
+PASS CH-29 Admins cannot manually approve or reject a Chapa payment
+Chapa verification failed (PROCESSING_FAILED).
+PASS CH-30 A temporary Chapa verification outage returns 502 and does not mark the payment failed or paid
+PASS CH-31 Admin dashboard shows Chapa payment details and admin verification confirms only through Chapa evidence
+PASS CH-32 Cancelling a pending order with a failed Chapa attempt restores stock once; paid orders cannot be cancelled
+PASS CH-33 Existing manual bank transfer workflow still works alongside Chapa
+PASS CH-34 Existing simulated payment flow is unchanged and stays distinct from Chapa
+
+39 test cases: 39 passed, 0 failed. Results: C:\Users\Rinatoh\OneDrive\Documents\ChatGPT\skin-care\test-evidence\chapa-results.json

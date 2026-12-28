@@ -1,0 +1,23 @@
+
+> local-skincare-backend@1.0.0 test:cart-orders
+> node src/scripts/testCartOrders.js
+
+◇ injected env (9) from .env
+PASS  health and existing product endpoints respond
+PASS  register and login customers
+PASS  cart and order routes reject missing or invalid tokens
+PASS  new customer gets an empty persistent cart
+PASS  add cart item validates input and ignores client price
+PASS  adding the same product increases quantity without duplicates
+PASS  cart quantities can increase and decrease with validation
+PASS  cart item can be removed and missing item returns 404
+PASS  customers cannot modify another customer cart
+PASS  checkout creates one order from concurrent duplicate requests
+PASS  checkout reduces inventory once and clears the cart
+PASS  order history and single order details work for the owner only
+PASS  invalid checkout requests fail and roll back all changes
+PASS  customer can cancel a pending order and stock is restored
+PASS  cancel is rejected for non-cancellable status and active payments
+PASS  payment approval confirms the order without deducting stock twice
+
+16 passed, 0 failed

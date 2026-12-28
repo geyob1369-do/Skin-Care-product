@@ -13,6 +13,7 @@ import com.localskincare.data.repository.PaymentRepository
 import com.localskincare.data.repository.ReceiptFile
 import com.localskincare.data.repository.SessionState
 import com.localskincare.models.BankAccountInfo
+import com.localskincare.models.ChapaMethodInfo
 import com.localskincare.models.OrderDetail
 import com.localskincare.models.PaymentInfo
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -50,7 +51,27 @@ data class PaymentUiState(
     val transferMessage: String? = null,
     // A payment created during this session (for receipt retries)
     val createdPayment: PaymentInfo? = null,
+    // Chapa hosted checkout (test mode)
+    val chapaOptions: List<ChapaMethodInfo> = emptyList(),
+    val chapaConfigured: Boolean = false,
+    val isLoadingChapaOptions: Boolean = false,
+    val chapaOptionsError: String? = null,
+    val selectedChapaMethod: String? = null,
+    val isStartingChapa: Boolean = false,
+    val chapaError: String? = null,
+    val chapaPayment: PaymentInfo? = null,
+    val chapaCheckoutUrl: String? = null,
+    val pendingCheckoutUrl: String? = null,
+    val awaitingBrowserReturn: Boolean = false,
+    val isVerifyingChapa: Boolean = false,
+    val isCancellingChapa: Boolean = false,
+    val chapaMessage: String? = null,
+    val chapaOutcome: String? = null,
 ) {
+    /** A Chapa test-mode attempt that is still pending on the server. */
+    val pendingChapaPayment: PaymentInfo?
+        get() = order?.payments?.firstOrNull { it.isChapaPending }
+            ?: order?.payment?.takeIf { it.isChapaPending }
     /** The payment that currently blocks the order (if any). */
     val activePayment: PaymentInfo?
         get() = order?.payments?.firstOrNull {
@@ -100,6 +121,24 @@ class PaymentViewModel(
             }
         }
         loadBankAccounts()
+        loadChapaOptions()
+    }
+
+    /** Called when the screen resumes. After the browser closes, check Chapa. */
+    fun onScreenResumed() {
+        val current = _state.value
+        if (current.order == null) {
+            load()
+            return
+        }
+        if (current.awaitingBrowserReturn &&
+            (current.chapaPayment != null || current.pendingChapaPayment != null)
+        ) {
+            _state.update { it.copy(awaitingBrowserReturn = false) }
+            verifyChapaPayment()
+        } else {
+            refreshOrder()
+        }
     }
 
     fun refreshOrder() {
@@ -142,6 +181,217 @@ class PaymentViewModel(
                 }
             }
         }
+    }
+
+    // ---------- Chapa hosted checkout (test mode) ----------
+
+    fun loadChapaOptions() {
+        if (_state.value.isLoadingChapaOptions) return
+        viewModelScope.launch {
+            _state.update { it.copy(isLoadingChapaOptions = true, chapaOptionsError = null) }
+            try {
+                val options = paymentRepository.chapaOptions()
+                _state.update { current ->
+                    current.copy(
+                        isLoadingChapaOptions = false,
+                        chapaConfigured = options.configured,
+                        chapaOptions = options.methods,
+                        selectedChapaMethod = current.selectedChapaMethod
+                            ?.takeIf { slug -> options.methods.any { it.slug == slug } },
+                        chapaOptionsError = null,
+                    )
+                }
+            } catch (err: ApiException) {
+                _state.update {
+                    it.copy(isLoadingChapaOptions = false, chapaOptionsError = err.message)
+                }
+            } catch (_: Exception) {
+                _state.update {
+                    it.copy(
+                        isLoadingChapaOptions = false,
+                        chapaOptionsError = "Could not load Chapa payment methods. Please try again.",
+                    )
+                }
+            }
+        }
+    }
+
+    fun selectChapaMethod(slug: String) {
+        _state.update { current ->
+            current.copy(
+                selectedChapaMethod = current.selectedChapaMethod.takeIf { it == slug }?.let { null } ?: slug,
+                chapaError = null,
+            )
+        }
+    }
+
+    /** Starts a Chapa payment. The amount comes from the server order, never the app. */
+    fun startChapaPayment() {
+        val current = _state.value
+        if (current.isStartingChapa || current.isCancellingChapa || current.isVerifyingChapa) return
+        viewModelScope.launch {
+            _state.update {
+                it.copy(
+                    isStartingChapa = true,
+                    chapaError = null,
+                    chapaMessage = null,
+                    chapaOutcome = null,
+                )
+            }
+            try {
+                val result = paymentRepository.initiateChapa(
+                    orderId = orderId,
+                    preferredMethods = current.selectedChapaMethod?.let { listOf(it) },
+                )
+                _state.update {
+                    it.copy(
+                        isStartingChapa = false,
+                        chapaPayment = result.payment,
+                        chapaCheckoutUrl = result.checkoutUrl,
+                        pendingCheckoutUrl = result.checkoutUrl,
+                        chapaMessage = "Complete the payment in your browser. Then return to the app to check the status.",
+                    )
+                }
+            } catch (err: ApiException) {
+                _state.update { it.copy(isStartingChapa = false, chapaError = err.message) }
+                refreshOrder()
+            } catch (_: Exception) {
+                _state.update {
+                    it.copy(
+                        isStartingChapa = false,
+                        chapaError = "Could not start the Chapa payment. Please try again.",
+                    )
+                }
+                refreshOrder()
+            }
+        }
+    }
+
+    /** Called by the screen after it opened the checkout URL in the browser. */
+    fun onCheckoutBrowserOpened() {
+        _state.update { it.copy(pendingCheckoutUrl = null, awaitingBrowserReturn = true) }
+    }
+
+    /** Called by the screen when no browser could open the checkout URL. */
+    fun onCheckoutBrowserFailed(message: String) {
+        _state.update {
+            it.copy(
+                pendingCheckoutUrl = null,
+                awaitingBrowserReturn = false,
+                chapaMessage = null,
+                chapaError = message,
+            )
+        }
+    }
+
+    /** Opens the Chapa checkout page in the browser again. */
+    fun reopenChapaCheckout() {
+        _state.update { it.copy(pendingCheckoutUrl = it.chapaCheckoutUrl, chapaError = null) }
+    }
+
+    /** Asks the server to check this payment with Chapa. Paid is never set here. */
+    fun verifyChapaPayment() {
+        val current = _state.value
+        if (current.isVerifyingChapa) return
+        val paymentId = current.chapaPayment?.id ?: current.pendingChapaPayment?.id ?: return
+        viewModelScope.launch {
+            _state.update {
+                it.copy(isVerifyingChapa = true, chapaError = null, awaitingBrowserReturn = false)
+            }
+            try {
+                val result = paymentRepository.verifyChapa(paymentId)
+                val outcome = result.outcome
+                val terminal = outcome in setOf(
+                    "paid",
+                    "already_processed",
+                    "failed",
+                    "cancelled",
+                    "not_pending",
+                    "reconciliation_required",
+                )
+                val message = when (outcome) {
+                    "paid" -> "Payment confirmed by Chapa. Thank you!"
+                    "already_processed" -> "This payment was already checked."
+                    "pending" -> "Chapa says this payment is still pending. Finish it in the browser, then check again."
+                    "failed" -> "Chapa reports the payment failed. You can try again or choose another method."
+                    "cancelled" -> "Chapa reports the payment was cancelled. You can try again or choose another method."
+                    "not_pending" -> "This payment attempt is closed. You can start a new payment."
+                    "reconciliation_required" -> "We could not match this payment with Chapa. The store will review it. Do not pay again."
+                    else -> "Payment status was refreshed."
+                }
+                _state.update {
+                    it.copy(
+                        isVerifyingChapa = false,
+                        chapaOutcome = if (terminal) outcome else null,
+                        chapaMessage = message,
+                        chapaPayment = if (terminal) null else result.payment,
+                        awaitingBrowserReturn = !terminal,
+                    )
+                }
+                refreshOrder()
+            } catch (err: ApiException) {
+                _state.update {
+                    it.copy(isVerifyingChapa = false, chapaMessage = null, chapaError = err.message)
+                }
+            } catch (_: Exception) {
+                _state.update {
+                    it.copy(
+                        isVerifyingChapa = false,
+                        chapaMessage = null,
+                        chapaError = "Could not check the payment status. Please try again.",
+                    )
+                }
+            }
+        }
+    }
+
+    /** Cancels a pending Chapa attempt so the customer can try again. */
+    fun cancelChapaPayment() {
+        val current = _state.value
+        if (current.isCancellingChapa || current.isVerifyingChapa) return
+        val paymentId = current.chapaPayment?.id ?: current.pendingChapaPayment?.id ?: return
+        viewModelScope.launch {
+            _state.update { it.copy(isCancellingChapa = true, chapaError = null) }
+            try {
+                paymentRepository.cancelChapa(paymentId)
+                _state.update {
+                    it.copy(
+                        isCancellingChapa = false,
+                        chapaPayment = null,
+                        chapaCheckoutUrl = null,
+                        pendingCheckoutUrl = null,
+                        awaitingBrowserReturn = false,
+                        chapaOutcome = null,
+                        chapaMessage = "Payment attempt cancelled. You can start a new payment.",
+                    )
+                }
+                refreshOrder()
+            } catch (err: ApiException) {
+                _state.update { it.copy(isCancellingChapa = false, chapaError = err.message) }
+            } catch (_: Exception) {
+                _state.update {
+                    it.copy(
+                        isCancellingChapa = false,
+                        chapaError = "Could not cancel the payment attempt. Please try again.",
+                    )
+                }
+            }
+        }
+    }
+
+    /** Closes a Chapa result card and shows the payment options again. */
+    fun dismissChapaResult() {
+        _state.update {
+            it.copy(
+                chapaOutcome = null,
+                chapaMessage = null,
+                chapaPayment = null,
+                chapaCheckoutUrl = null,
+                chapaError = null,
+                selectedChapaMethod = null,
+            )
+        }
+        refreshOrder()
     }
 
     // ---------- Simulated payment (academic demonstration only) ----------

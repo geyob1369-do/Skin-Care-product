@@ -1,0 +1,3 @@
+New test order: id=373 ref=LS-20261228-62991516 total=2080 product=Citrus Glow Essence (1980 ETB)
+Chapa checkout initialized: payment=290 providerRef=TEST6941ce3ec605ebda0c19ad8c2c16ad16
+checkout_url=https://checkout.chapa.global/test/payment/hosted/TEST6941ce3ec605ebda0c19ad8c2c16ad16 mode=test

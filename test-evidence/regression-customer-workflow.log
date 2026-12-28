@@ -1,0 +1,15 @@
+
+> local-skincare-backend@1.0.0 test:customer-workflow
+> node src/scripts/testCustomerWorkflow.js
+
+◇ injected env (9) from .env
+PASS  setup: admin, bank account and two customers exist
+PASS  customer profile can be viewed and edited, with validation and auth protection
+PASS  saved delivery addresses can be created, edited, set as default and deleted by the owner only
+PASS  SIMULATED online payment: failed attempt is recorded and a successful retry confirms the order
+PASS  manual bank transfer: bank list, receipt upload, private access and admin approval
+PASS  rejected bank transfer shows the reason to the customer and allows a new payment attempt
+PASS  customer can cancel an unpaid order after a rejected payment and stock is restored
+PASS  admin delivery workflow updates statuses and the customer sees each change
+
+8 passed, 0 failed

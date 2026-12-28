@@ -1,0 +1,50 @@
+STEP page loaded: https://checkout.chapa.global/test/payment/hosted/TEST6941ce3ec605ebda0c19ad8c2c16ad16 | Chapa Checkout
+STEP phone entered: 251911111111
+STEP pay clicked: Pay using Test Mode
+STEP after pay: {"changed":true,"url":"https://checkout.chapa.global/test/receipt/HCbosQO7w1LR","title":"Chapa Checkout"}
+--- PAGE TEXT ---
+Chapa
+RECEIPT
+
+TEST MODE
+
+No actual money is used in the test mode. Only our test cards and bank accounts can be used.
+
+Receipt From
+Eyob Getachew
+TIN 1234567890
+Phone No.
+Address Test Address
+Chapa Financial Technologies S.C
+TIN 0071406415
+VAT Reg. 18595770010
+Phone No. +251-960724272
+Website chapa.co
+PAYMENT DETAILS
+HCbosQO7w1LR
+Payer Name / የከፋይ ስም
+Sandbox Test Buyer
+Phone Number / ስልክ ቁጥር
+251911111111
+Email Address / ኢሜል አድራሻ
+Payment Method / የክፍያ መንገድ
+test
+Status / ሁኔታ
+Success
+Payment Date / የክፍያ ቀን
+Payment Reason / የክፍያ ምክንያት
+Online Payments
+References
+Chapa: HCbosQO7w1LR
+Bank:
+Sub Total
+2,080.00 ETB
+Charge
+52.00 ETB
+Total
+2,132.00 ETB
++251-960724272
+info@chapa.co
+Thank You For Using Chapa
+--- END PAGE TEXT ---
+Result: C:\Users\Rinatoh\OneDrive\Documents\ChatGPT\skin-care\test-evidence\sandbox-pay-failB.json

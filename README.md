@@ -54,16 +54,19 @@ Luma Skin Care is a university submission and academic demonstration e-commerce 
 ### Android Customer App (`app/`)
 - Browse live catalog: Home (featured, best sellers, categories), Categories, Category Catalog, Debounced Search, and Product Details.
 - Customer authentication: registration, login, persistent encrypted session (`SessionStore`), startup token validation, logout, session expiration handling.
+- No email verification: customers can register, log in and check out without verifying their email address. The profile screen and checkout have no verification banner or card.
 - Profile management: view/edit customer profile (`fullName`, `phone`) and full CRUD for saved delivery addresses (`AddressesScreen`) with default address selection.
 - Persistent server-backed cart: add, update quantity, remove, clear, synchronized bag badge, server-side stock and price validation.
 - Checkout & orders: order summary, select saved delivery address or enter custom delivery details, place order with server-calculated delivery fee and total, order history with status and payment badges, individual order details with payment summary, rejection reason, order timeline, and order cancellation (when unpaid and without active payments).
 - Payments (`PaymentScreen`):
+  - **Chapa Online Payment (TEST MODE):** loads enabled ETB methods from the backend (for example Telebirr), lets the customer pick one, starts a hosted checkout with `POST /api/payments/chapa/initiate` (the server sets the ETB amount), opens the `checkoutUrl` in the device browser, then asks the server to verify the payment with Chapa when the customer returns or taps **I have finished - check payment status**. Shows pending, paid, failed, cancelled and needs-review states, a retry option and a **Cancel this payment attempt** action. No Chapa keys or secrets are stored in the app.
   - **Simulated Online Payment (DEMO):** clearly labeled simulation terminal letting the customer trigger a simulated success or failure and record the result in PostgreSQL.
   - **Manual Bank Transfer:** lists active demo Ethiopian bank accounts (CBE, Dashen Bank), accepts transfer reference and receipt image upload (JPEG, PNG, WebP up to 5 MB), displays review status and rejection reasons.
 
 ### Backend API (`backend/`)
 - Customer routes: `/api/auth/*`, `/api/users/me`, `/api/users/me/addresses/*`, `/api/categories`, `/api/products/*`, `/api/cart/*`, `/api/orders/*`, `/api/payments/*`.
 - Admin routes (all protected except login): `/api/admin/auth/*`, `/api/admin/dashboard/summary`, `/api/admin/products/*` (CRUD, stock adjustments, image upload/primary/delete), `/api/admin/categories/*`, `/api/admin/orders/*`, `/api/admin/payments/*` (list, awaiting review, private receipt download, approve/reject), `/api/admin/bank-accounts/*`, `/api/admin/reconciliation-issues/*`, `/api/admin/customers/*`.
+- Chapa API v2 test-mode routes: `GET /api/payments/chapa/methods`, `POST /api/payments/chapa/initiate`, `POST /api/payments/:paymentId/chapa/verify`, `POST /api/payments/:paymentId/cancel`, `POST /api/payments/webhooks/chapa` (signature verified, idempotent), `POST /api/admin/payments/:id/verify-chapa`. See [backend/PAYMENTS.md](backend/PAYMENTS.md).
 - Security: bcrypt password hashing, JWT expiry and role separation, in-memory admin login rate limiting, magic-byte image/receipt validation, private receipt storage (`backend/storage/receipts`), parameterized SQL, and `admin_audit_logs`.
 
 ### Admin Dashboard (`frontend/admin/`)
@@ -71,7 +74,7 @@ Luma Skin Care is a university submission and academic demonstration e-commerce 
 - **Products & Inventory:** Create, edit, delete, activate/deactivate products, upload/manage product images, adjust stock with reasons, and view adjustment history.
 - **Categories:** Create, edit, delete categories (protected when products belong to a category).
 - **Orders:** Search by reference/name/phone, filter by order status, payment status, payment method, and date range; inspect full order details, customer info, delivery info, items, payments, status history; advance delivery status (`confirmed` → `processing` → `ready_for_delivery` → `out_for_delivery` → `delivered`) or cancel eligible unpaid orders.
-- **Payments & Bank Accounts:** Filter all payments (including `SIMULATED · DEMO` badge), inspect receipts privately, approve/reject bank transfers with required rejection reason, and manage configurable demo Ethiopian bank accounts.
+- **Payments & Bank Accounts:** Filter all payments (including `SIMULATED · DEMO` and `CHAPA · TEST` badges), inspect receipts privately, approve/reject bank transfers with required rejection reason, view Chapa provider reference, mode, status and payment method, use **Verify with Chapa** on pending Chapa payments (no manual approve/reject for Chapa), and manage configurable demo Ethiopian bank accounts.
 - **Customers & Reconciliation:** Browse/search registered customers, inspect saved addresses and order history, and review/resolve payment reconciliation issues.
 - **Admin Profile:** View active admin details and manage admin accounts.
 
@@ -96,7 +99,10 @@ npm install
 cp .env.example .env
 ```
 
-Edit `backend/.env` with your local PostgreSQL password and a random `JWT_SECRET` (minimum 32 characters). Never commit real secrets.
+Edit `backend/.env` with your local PostgreSQL password and a random `JWT_SECRET` (minimum 32 characters). Never commit real secrets. All optional settings are described in `backend/.env.example`:
+
+- **Chapa (test mode only):** set `CHAPA_SECRET_KEY` to a key that starts with `CHAPA_TEST_`. Live keys (`CHAPA_LIVE_...`) are rejected at startup. Set `CHAPA_WEBHOOK_SECRET` (and optionally `CHAPA_CALLBACK_URL`, `CHAPA_RETURN_URL`, both HTTPS when set). In the Chapa test dashboard, set the webhook URL to `https://<public-host>/api/payments/webhooks/chapa`.
+- **Email:** email verification is not required. Customers can register, log in and check out without verifying their email. The backend does not use SMTP settings; old `SMTP_*` or `EMAIL_*` values in `.env` are ignored.
 
 ```bash
 npm run db:test
@@ -149,9 +155,11 @@ npm run test:cart-orders
 npm run test:admin-orders
 npm run test:customer-workflow
 npm run test:admin-management
+npm run test:functional
+npm run test:chapa
 ```
 
-All test scripts run against the real Express app and PostgreSQL database, and clean up their created test rows, receipt files, and stock snapshots afterwards.
+All test scripts run against the real Express app and PostgreSQL database, and clean up their created test rows, receipt files, and stock snapshots afterwards. `npm run test:chapa` uses a local mock Chapa HTTP server; it does not call the real Chapa sandbox and makes no payment. See `FUNCTIONAL_TEST_REPORT.md` for the latest real results, screenshots and limits.
 
 ## Local Demonstration Accounts
 
@@ -171,7 +179,7 @@ Seeded demo bank accounts (fake numbers for academic demo only):
 - [PROJECT_COMPLETION_REPORT.md](PROJECT_COMPLETION_REPORT.md) — Detailed implementation, database schema, testing results, screenshots, limitations, and demo walkthrough.
 - [ARCHITECTURE.md](ARCHITECTURE.md) — Original Android architecture notes (see `PROJECT_COMPLETION_REPORT.md` for newly wired Payment & Address screens).
 - [backend/README.md](backend/README.md) — Cart and Orders API reference.
-- [backend/PAYMENTS.md](backend/PAYMENTS.md) — Payment methods, receipt uploads, and Chapa v2 adapter status.
+- [backend/PAYMENTS.md](backend/PAYMENTS.md) — Payment methods, receipt uploads, Chapa API v2 test-mode checkout and webhooks.
 - [backend/ADMIN_API.md](backend/ADMIN_API.md) — Admin API specification.
 - [IMAGE_SOURCES.md](IMAGE_SOURCES.md) — Source attribution for the Home promotional banner.
 
@@ -188,3 +196,10 @@ Real screenshots captured from the running web seller dashboard are saved in `sc
 - `admin-payment-review.png`
 - `admin-bank-accounts.png`
 - `admin-customers.png`
+
+Chapa test-mode admin check (MOCK Chapa server, local screenshots):
+- `screenshots/functional-testing/admin/chapa-01-payments-list-mock.png`
+- `screenshots/functional-testing/admin/chapa-02-payment-detail-mock.png`
+- `screenshots/functional-testing/admin/chapa-03-payment-verify-pending-mock.png`
+
+Test plan and report: `FUNCTIONAL_TEST_PLAN.md` and `FUNCTIONAL_TEST_REPORT.md`.

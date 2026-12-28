@@ -54,6 +54,13 @@ export async function createAdminCategory(input, adminId, { ipAddress = null } =
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
+    const duplicate = await client.query(
+      'SELECT 1 FROM categories WHERE lower(name) = lower($1) LIMIT 1',
+      [input.name]
+    );
+    if (duplicate.rows.length > 0) {
+      throw createHttpError(409, 'A category with this name already exists.');
+    }
     const result = await client.query(
       `INSERT INTO categories (name, description, image_url)
        VALUES ($1, $2, $3)
@@ -102,6 +109,17 @@ export async function updateAdminCategory(id, updates, adminId, { ipAddress = nu
     const existing = await client.query('SELECT id, name FROM categories WHERE id = $1 FOR UPDATE', [id]);
     if (existing.rows.length === 0) {
       throw createHttpError(404, 'Category not found.');
+    }
+
+    // Category names are unique regardless of letter case.
+    if (updates.name !== undefined) {
+      const duplicate = await client.query(
+        'SELECT 1 FROM categories WHERE lower(name) = lower($1) AND id <> $2 LIMIT 1',
+        [updates.name, id]
+      );
+      if (duplicate.rows.length > 0) {
+        throw createHttpError(409, 'A category with this name already exists.');
+      }
     }
 
     const assignments = [];

@@ -43,6 +43,7 @@ const ACTIVE_REVIEW_STATUSES = ['pending', 'submitted', 'under_review'];
 
 function methodLabel(payment) {
   if (payment.simulated || payment.provider === 'simulated') return 'Simulated online (DEMO)';
+  if (payment.provider === 'chapa') return 'Chapa hosted checkout';
   if (payment.paymentMethod === 'bank_transfer') return 'Bank transfer';
   if (payment.paymentMethod === 'online_gateway') return 'Online payment';
   return formatStatus(payment.paymentMethod);
@@ -52,7 +53,14 @@ function providerBadge(payment) {
   if (payment.simulated || payment.provider === 'simulated') {
     return '<span class="badge badge--terracotta">SIMULATED · DEMO</span>';
   }
+  if (payment.provider === 'chapa') {
+    return `<span class="badge badge--amber">CHAPA · ${escapeHtml(String(payment.providerMode || 'test').toUpperCase())}</span>`;
+  }
   return '';
+}
+
+function isChapaPending(payment) {
+  return payment.provider === 'chapa' && ['pending', 'under_review'].includes(payment.status);
 }
 
 function detailItem(label, valueHtml) {
@@ -204,6 +212,11 @@ function openPaymentDetails(paymentId, { onChanged } = {}) {
           ? `<div class="info-banner info-banner--warning">${icon('info', 18)}<div><strong>SIMULATED PAYMENT (DEMO):</strong> this record was created by the academic payment demonstration. No real bank or gateway transaction happened.</div></div>`
           : ''
       }
+      ${
+        payment.provider === 'chapa'
+          ? `<div class="info-banner info-banner--info">${icon('info', 18)}<div><strong>CHAPA (TEST MODE):</strong> this payment was started with a Chapa test key. Amounts are in ETB and no real money moves. A Chapa payment becomes paid only after the server verifies it with Chapa. Admins cannot mark it paid manually.</div></div>`
+          : ''
+      }
       <div class="detail-section">
         <h3 class="detail-section__title">${icon('payments', 18)} Payment information</h3>
         <div class="detail-grid detail-grid--three">
@@ -213,6 +226,11 @@ function openPaymentDetails(paymentId, { onChanged } = {}) {
           ${detailItem('Transaction reference', payment.transactionReference ? `<span class="mono">${escapeHtml(payment.transactionReference)}</span>` : '—')}
           ${detailItem('Gateway transaction ID', payment.gatewayTransactionId ? `<span class="mono">${escapeHtml(payment.gatewayTransactionId)}</span>` : '—')}
           ${detailItem('Provider', payment.provider ? escapeHtml(payment.provider) : '—')}
+          ${detailItem('Provider mode', payment.providerMode ? escapeHtml(payment.providerMode) : '—')}
+          ${detailItem('Chapa reference', payment.providerReference ? `<span class="mono">${escapeHtml(payment.providerReference)}</span>` : '—')}
+          ${detailItem('Chapa payment method', payment.providerPaymentMethod ? escapeHtml(payment.providerPaymentMethod) : '—')}
+          ${detailItem('Chapa status', payment.providerStatus ? escapeHtml(payment.providerStatus) : '—')}
+          ${detailItem('Checkout expires', payment.checkoutExpiresAt ? escapeHtml(formatDateTime(payment.checkoutExpiresAt)) : '—')}
           ${detailItem('Bank name', payment.bankName ? escapeHtml(payment.bankName) : '—')}
           ${detailItem('Created', escapeHtml(formatDateTime(payment.createdAt)))}
           ${detailItem('Verified at', escapeHtml(formatDateTime(payment.verifiedAt)))}
@@ -250,6 +268,14 @@ function openPaymentDetails(paymentId, { onChanged } = {}) {
           canReview && !payment.hasReceipt
             ? '<span class="muted payment-card__note">Approval requires a customer receipt upload.</span>'
             : ''
+        }
+        ${
+          isChapaPending(payment)
+            ? `<button type="button" class="btn btn--primary btn--sm" data-action="verify-chapa">${icon('refresh', 15)}<span>Verify with Chapa</span></button>
+               <span class="muted payment-card__note">Chapa payments are confirmed only by provider verification. Manual approval is not available.</span>`
+            : payment.provider === 'chapa'
+              ? '<span class="muted payment-card__note">Chapa payments are confirmed only by verified provider evidence.</span>'
+              : ''
         }
       </div>
       <div class="receipt-slot" id="payment-receipt-slot"></div>
@@ -318,6 +344,31 @@ function openPaymentDetails(paymentId, { onChanged } = {}) {
         },
       });
     });
+
+    content.querySelector('[data-action="verify-chapa"]')?.addEventListener('click', async (event) => {
+      const button = event.currentTarget;
+      setButtonBusy(button, true, 'Verifying with Chapa…');
+      try {
+        const result = await api.post(`/admin/payments/${payment.id}/verify-chapa`, {});
+        const messages = {
+          paid: `Chapa verified payment #${payment.id}. The order is confirmed.`,
+          already_processed: `Payment #${payment.id} was already verified. No change was made.`,
+          pending: 'Chapa reports the payment is still pending. Check again later.',
+          failed: 'Chapa reports the payment failed. The customer can try again.',
+          cancelled: 'Chapa reports the payment was cancelled. The customer can try again.',
+        };
+        if (result?.outcome === 'reconciliation_required') {
+          showToast(`Chapa verification did not match this payment (${result.issueType || 'issue'}). It needs review.`, 'warning');
+        } else {
+          showToast(messages[result?.outcome] || 'Chapa verification finished.', result?.outcome === 'paid' ? 'success' : 'warning');
+        }
+        await load({ silent: true });
+        if (typeof onChanged === 'function') onChanged();
+      } catch (error) {
+        showToast(error?.message || 'Could not verify the payment with Chapa.', 'error');
+        if (button.isConnected) setButtonBusy(button, false);
+      }
+    });
   }
 
   async function load({ silent = false } = {}) {
@@ -351,12 +402,12 @@ export async function renderPaymentsPage(container) {
   container.innerHTML = `
     ${pageHeading({
       title: 'Payments',
-      description: 'Review manual bank transfer payments, inspect simulated demo payment records and view all payment statuses.',
+      description: 'Review manual bank transfer payments, inspect simulated demo payments and follow Chapa test-mode payments. Only bank transfers can be approved or rejected manually.',
       actionsHtml: `<button type="button" class="btn btn--secondary" id="payments-refresh">${icon('refresh', 16)}<span>Refresh</span></button>`,
     })}
     <div class="info-banner info-banner--info" role="note">
       ${icon('info', 18)}
-      <span><strong>Simulated online payments</strong> are academic demonstrations. They are labelled SIMULATED and never represent real bank transactions. Only bank transfer payments can be approved or rejected here.</span>
+      <span><strong>Simulated online payments</strong> are academic demonstrations and are labelled SIMULATED · DEMO. <strong>Chapa payments</strong> run in test mode, are labelled CHAPA · TEST, and are confirmed only by verified provider evidence. Only bank transfer payments can be approved or rejected manually.</span>
     </div>
     <div class="toolbar toolbar--card" role="search" aria-label="Payment filters">
       <div class="toolbar__search search-field">

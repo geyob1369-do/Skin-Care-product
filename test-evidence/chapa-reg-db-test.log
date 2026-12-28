@@ -1,0 +1,8 @@
+
+> local-skincare-backend@1.0.0 db:test
+> node src/scripts/testDatabase.js
+
+◇ injected env (9) from .env
+PostgreSQL connection: OK
+Database: local_skincare
+SELECT NOW(): 2026-12-27T08:45:00.516Z

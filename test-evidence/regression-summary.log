@@ -1,0 +1,5 @@
+db:test exit=0
+admin-management exit=0
+cart-orders exit=0
+admin-orders exit=0
+customer-workflow exit=0

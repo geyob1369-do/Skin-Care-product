@@ -1,7 +1,8 @@
 import { pool } from '../config/database.js';
 import { createHttpError } from '../utils/httpError.js';
 
-const PUBLIC_COLUMNS = 'id, full_name, email, phone, created_at, updated_at';
+const PUBLIC_COLUMNS =
+  'id, full_name, email, phone, email_verified, email_verified_at, created_at, updated_at';
 
 function formatCustomer(row) {
   return {
@@ -9,6 +10,8 @@ function formatCustomer(row) {
     fullName: row.full_name,
     email: row.email,
     phone: row.phone,
+    emailVerified: Boolean(row.email_verified),
+    emailVerifiedAt: row.email_verified_at ?? null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };

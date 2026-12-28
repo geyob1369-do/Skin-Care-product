@@ -1,0 +1,59 @@
+{
+  "email": "sandbox.buyer.1798486023018@example.test",
+  "password": "SandboxPass123",
+  "customerId": 195,
+  "customerToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJlbWFpbCI6InNhbmRib3guYnV5ZXIuMTc5ODQ4NjAyMzAxOEBleGFtcGxlLnRlc3QiLCJpYXQiOjE3OTg0ODc0MTYsImV4cCI6MTc5ODU3MzgxNiwic3ViIjoiMTk1In0.wed0nt4XMFPxVxMXmRhaREMABKUZxiqrIoI95gTITnU",
+  "productId": 15,
+  "productName": "Citrus Glow Essence",
+  "productPrice": 1980,
+  "orderId": 374,
+  "orderReference": "LS-20261228-7414C5BF",
+  "orderTotal": 2080,
+  "paymentId": 291,
+  "transactionReference": "LS88920355ee59a9ea",
+  "providerReference": "TESTb00afeab90491f3fad9b535df870bc3d",
+  "checkoutUrl": "https://checkout.chapa.global/test/payment/hosted/TESTb00afeab90491f3fad9b535df870bc3d",
+  "initiatedAt": "2026-12-28T19:50:16.929Z",
+  "initResponse": {
+    "payment": {
+      "id": 291,
+      "orderId": 374,
+      "paymentMethod": "online_gateway",
+      "status": "pending",
+      "amount": 2080,
+      "currency": "ETB",
+      "transactionReference": "LS88920355ee59a9ea",
+      "gatewayTransactionId": null,
+      "provider": "chapa",
+      "providerReference": "TESTb00afeab90491f3fad9b535df870bc3d",
+      "providerMode": "test",
+      "providerPaymentMethod": null,
+      "providerStatus": "initialized",
+      "checkoutExpiresAt": "2026-12-29T19:50:19.199Z",
+      "simulated": false,
+      "chapa": true,
+      "bankName": null,
+      "hasReceipt": false,
+      "receiptUploadedAt": null,
+      "statusMessage": null,
+      "rejectionReason": null,
+      "createdAt": "2026-12-28T19:50:16.715Z",
+      "updatedAt": "2026-12-28T19:50:16.923Z",
+      "verifiedAt": null
+    },
+    "checkoutUrl": "https://checkout.chapa.global/test/payment/hosted/TESTb00afeab90491f3fad9b535df870bc3d",
+    "provider": "chapa",
+    "providerReference": "TESTb00afeab90491f3fad9b535df870bc3d",
+    "mode": "test",
+    "expiresAt": "2026-12-29T19:50:19.199Z"
+  },
+  "attempts": [
+    {
+      "paymentId": 291,
+      "transactionReference": "LS88920355ee59a9ea",
+      "providerReference": "TESTb00afeab90491f3fad9b535df870bc3d",
+      "checkoutUrl": "https://checkout.chapa.global/test/payment/hosted/TESTb00afeab90491f3fad9b535df870bc3d",
+      "initiatedAt": "2026-12-28T19:50:16.929Z"
+    }
+  ]
+}

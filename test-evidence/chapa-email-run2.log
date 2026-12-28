@@ -1,0 +1,55 @@
+
+> local-skincare-backend@1.0.0 test:chapa-email
+> node src/scripts/testChapaEmail.js
+
+◇ injected env (9) from .env
+PASS EV-01 Registration creates an unverified account and sends a single-use verification link
+PASS EV-02 Only a SHA-256 hash of the token is stored, with an expiry time
+PASS EV-03 A valid token verifies the email and is consumed
+PASS EV-04 A reused verification token is rejected
+PASS EV-05 Invalid and malformed verification tokens are rejected
+PASS EV-06 An expired verification token is rejected
+PASS EV-07 Unverified customers can log in, browse and use the cart, but checkout is rejected
+PASS EV-08 Resend has a cooldown, sends a new link and invalidates the previous link
+PASS EV-09 Resend for an unknown email returns the same generic response and sends no email
+PASS EV-10 Resend for an already verified email returns the generic response and sends no email
+PASS EV-11 A verified customer can place an order and cancel it to restore stock
+PASS EV-12 Duplicate registration is still rejected and unverified login still works
+PASS CH-01 Chapa payment methods endpoint requires customer authentication
+PASS CH-02 Enabled ETB payment methods are retrieved from Chapa (Telebirr and others)
+PASS CH-03 Chapa initialization requires customer auth and order ownership
+PASS CH-04 Initialization uses the server-side ETB amount and stores the attempt details
+PASS CH-05 Chapa request carries correct cents, ETB currency, idempotency key and preferred methods; client amount is ignored
+PASS CH-06 Unavailable preferred payment methods are rejected before calling Chapa
+PASS CH-07 A second initialization while a payment is pending returns 409
+Online payment initialization failed: PROCESSING_FAILED
+PASS CH-08 Failed initialization is marked failed, retries with the same idempotency key, and a new attempt uses a new key
+PASS CH-09 A pending verification keeps the payment and order pending (return flow alone never marks paid)
+PASS CH-10 Verified Chapa success marks the payment paid and confirms the order without double stock deduction
+PASS CH-11 Repeated verification of a paid payment does not change state or duplicate history
+PASS CH-12 A failed Chapa payment is recorded and a new attempt can be started
+PASS CH-13 A cancelled Chapa payment is recorded as failed with a cancellation message
+PASS CH-14 A verified amount mismatch never marks the order paid and opens a reconciliation issue
+PASS CH-15 A verified currency mismatch never marks the order paid
+PASS CH-16 A verified merchant reference mismatch never marks the order paid
+PASS CH-17 Webhook with an invalid or missing signature is rejected
+PASS CH-18 A signed success webhook verifies with Chapa, confirms the order and records the event
+PASS CH-19 A retried webhook with the same body is acknowledged as a duplicate without reprocessing
+PASS CH-20 A success webhook whose Chapa verification is still pending does not confirm the order
+PASS CH-21 A success webhook whose Chapa verification reports failure does not confirm the order
+PASS CH-22 An out-of-order failure event resolves by verification, and a late failure cannot undo a verified payment
+PASS CH-23 Webhooks from a different environment (mode live) are rejected
+PASS CH-24 Webhook amount and currency must match the payment record
+PASS CH-25 A signed webhook for an unknown transaction reference is rejected
+PASS CH-26 Signed non-payment webhook events are acknowledged and ignored
+PASS CH-27 A customer can cancel a pending Chapa attempt so a new attempt can start
+PASS CH-28 Verification and cancellation are owner-only and admin endpoints reject customer tokens
+PASS CH-29 Admins cannot manually approve or reject a Chapa payment
+Chapa verification failed (PROCESSING_FAILED).
+PASS CH-30 A temporary Chapa verification outage returns 502 and does not mark the payment failed or paid
+PASS CH-31 Admin dashboard shows Chapa payment details and admin verification confirms only through Chapa evidence
+PASS CH-32 Cancelling a pending order with a failed Chapa attempt restores stock once; paid orders cannot be cancelled
+PASS CH-33 Existing manual bank transfer workflow still works alongside Chapa
+PASS CH-34 Existing simulated payment flow is unchanged and stays distinct from Chapa
+
+46 test cases: 46 passed, 0 failed. Results: C:\Users\Rinatoh\OneDrive\Documents\ChatGPT\skin-care\test-evidence\chapa-email-results.json

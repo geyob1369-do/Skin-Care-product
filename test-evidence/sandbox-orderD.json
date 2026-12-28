@@ -1,0 +1,32 @@
+{
+  "email": "sandbox.buyer.1798486023018@example.test",
+  "password": "SandboxPass123",
+  "customerId": 195,
+  "customerToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJlbWFpbCI6InNhbmRib3guYnV5ZXIuMTc5ODQ4NjAyMzAxOEBleGFtcGxlLnRlc3QiLCJpYXQiOjE3OTg0ODc1MTcsImV4cCI6MTc5ODU3MzkxNywic3ViIjoiMTk1In0.4E9IrjxWb481l-rEk-tNOlNfRsXx9eldgxcEGijkMao",
+  "productId": 15,
+  "productName": "Citrus Glow Essence",
+  "productPrice": 1980,
+  "orderId": 375,
+  "orderReference": "LS-20261228-E7F1E944",
+  "orderTotal": 2080,
+  "attempts": [
+    {
+      "paymentId": 292,
+      "transactionReference": "LS1af958a6c8ba9a15",
+      "providerReference": "TEST5b3973c7c3b87879e0c345944c8c21ef",
+      "checkoutUrl": "https://checkout.chapa.global/test/payment/hosted/TEST5b3973c7c3b87879e0c345944c8c21ef",
+      "step": "first (cancelled)"
+    },
+    {
+      "paymentId": 293,
+      "transactionReference": "LS14f2fdda8ddbc514",
+      "providerReference": "TEST2e8ede6f47162a4f9a450fa20d2ffb83",
+      "checkoutUrl": "https://checkout.chapa.global/test/payment/hosted/TEST2e8ede6f47162a4f9a450fa20d2ffb83",
+      "step": "retry"
+    }
+  ],
+  "paymentId": 293,
+  "transactionReference": "LS14f2fdda8ddbc514",
+  "providerReference": "TEST2e8ede6f47162a4f9a450fa20d2ffb83",
+  "checkoutUrl": "https://checkout.chapa.global/test/payment/hosted/TEST2e8ede6f47162a4f9a450fa20d2ffb83"
+}

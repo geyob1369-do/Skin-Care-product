@@ -9,6 +9,7 @@ data class CustomerProfile(
     val fullName: String,
     val email: String,
     val phone: String? = null,
+    val emailVerified: Boolean = false,
     val createdAt: String? = null,
 ) {
     val initials: String

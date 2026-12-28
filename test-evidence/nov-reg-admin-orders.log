@@ -1,0 +1,20 @@
+
+> local-skincare-backend@1.0.0 test:admin-orders
+> node src/scripts/testAdminOrders.js
+
+◇ injected env (10) from .env
+PASS  admin login works and admin order routes reject missing or customer tokens
+PASS  checkout creates real orders for admin listing tests
+PASS  admin lists real orders with pagination, sorting and required fields
+PASS  search finds orders by reference, customer name and phone
+PASS  order details include customer, delivery, items, payments and history
+PASS  filters work by order status, payment status, method and date range
+PASS  receipt is private and viewable only with an admin token
+PASS  invalid order status transitions are rejected
+PASS  approving a valid bank transfer confirms the order without double stock deduction
+PASS  rejecting an invalid bank transfer stores the reason without changing stock
+PASS  admin moves a confirmed order through processing, shipped and delivered
+PASS  admin cancels an unpaid order, restores stock once and blocks active-payment cancel
+PASS  dashboard statistics and existing admin features reflect real database records
+
+13 passed, 0 failed

@@ -1,0 +1,42 @@
+{
+  "label": "failB",
+  "phone": "251911111111",
+  "checkoutUrl": "https://checkout.chapa.global/test/payment/hosted/TEST6941ce3ec605ebda0c19ad8c2c16ad16",
+  "startedAt": "2026-12-28T19:49:32.978Z",
+  "steps": [
+    {
+      "step": "page loaded",
+      "detail": "https://checkout.chapa.global/test/payment/hosted/TEST6941ce3ec605ebda0c19ad8c2c16ad16 | Chapa Checkout",
+      "at": "2026-12-28T19:49:38.909Z"
+    },
+    {
+      "step": "phone entered",
+      "detail": "251911111111",
+      "at": "2026-12-28T19:49:39.123Z"
+    },
+    {
+      "step": "pay clicked",
+      "detail": "Pay using Test Mode",
+      "at": "2026-12-28T19:49:39.326Z"
+    },
+    {
+      "step": "after pay",
+      "detail": {
+        "changed": true,
+        "url": "https://checkout.chapa.global/test/receipt/HCbosQO7w1LR",
+        "title": "Chapa Checkout"
+      },
+      "at": "2026-12-28T19:49:41.836Z"
+    }
+  ],
+  "screenshots": [
+    "screenshots/functional-testing/sandbox/failB-01-form.png",
+    "screenshots/functional-testing/sandbox/failB-02-phone.png",
+    "screenshots/functional-testing/sandbox/failB-03-result.png"
+  ],
+  "finalUrl": "https://checkout.chapa.global/test/receipt/HCbosQO7w1LR",
+  "finalTitle": "Chapa Checkout",
+  "pageText": "Chapa\nRECEIPT\n\nTEST MODE\n\nNo actual money is used in the test mode. Only our test cards and bank accounts can be used.\n\nReceipt From\nEyob Getachew\nTIN 1234567890\nPhone No.\nAddress Test Address\nChapa Financial Technologies S.C\nTIN 0071406415\nVAT Reg. 18595770010\nPhone No. +251-960724272\nWebsite chapa.co\nPAYMENT DETAILS\nHCbosQO7w1LR\nPayer Name / የከፋይ ስም\nSandbox Test Buyer\nPhone Number / ስልክ ቁጥር\n251911111111\nEmail Address / ኢሜል አድራሻ\nPayment Method / የክፍያ መንገድ\ntest\nStatus / ሁኔታ\nSuccess\nPayment Date / የክፍያ ቀን\nPayment Reason / የክፍያ ምክንያት\nOnline Payments\nReferences\nChapa: HCbosQO7w1LR\nBank:\nSub Total\n2,080.00 ETB\nCharge\n52.00 ETB\nTotal\n2,132.00 ETB\n+251-960724272\ninfo@chapa.co\nThank You For Using Chapa",
+  "ok": true,
+  "finishedAt": "2026-12-28T19:49:42.071Z"
+}

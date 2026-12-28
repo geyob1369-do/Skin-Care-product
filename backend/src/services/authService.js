@@ -49,11 +49,14 @@ export async function registerCustomer(body) {
     passwordHash,
   });
 
+  // Email verification is not required. Customers can register, log in and
+  // check out without verifying their email address.
   return {
     customer,
     token: signAccessToken(customer),
     tokenType: 'Bearer',
     expiresIn: config.jwt.expiresIn,
+    message: 'Account created successfully.',
   };
 }
 

@@ -1,6 +1,8 @@
 package com.localskincare.presentation.payment
 
+import android.content.ActivityNotFoundException
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -40,6 +42,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -56,6 +59,7 @@ import com.localskincare.core.LocalSkincareSpacing
 import com.localskincare.data.repository.ReceiptFile
 import com.localskincare.data.repository.SessionState
 import com.localskincare.models.BankAccountInfo
+import com.localskincare.models.ChapaMethodInfo
 import com.localskincare.models.OrderDetail
 import com.localskincare.models.PaymentInfo
 import com.localskincare.presentation.orders.OrderStatusBadge
@@ -121,7 +125,28 @@ fun PaymentScreen(
     val chooseReceipt: () -> Unit = { pickReceipt.launch("image/*") }
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-        if (isSignedIn) viewModel.load()
+        if (isSignedIn) viewModel.onScreenResumed()
+    }
+
+    // Open the Chapa hosted checkout page in the device browser.
+    LaunchedEffect(state.pendingCheckoutUrl) {
+        val url = state.pendingCheckoutUrl
+        if (url != null) {
+            try {
+                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                context.startActivity(intent)
+                viewModel.onCheckoutBrowserOpened()
+            } catch (_: ActivityNotFoundException) {
+                viewModel.onCheckoutBrowserFailed(
+                    "No browser app was found. Install a browser, then tap \"Open Chapa checkout page again\".",
+                )
+            } catch (_: Exception) {
+                viewModel.onCheckoutBrowserFailed(
+                    "Could not open the browser. Tap \"Open Chapa checkout page again\" to try again.",
+                )
+            }
+        }
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -190,6 +215,25 @@ fun PaymentScreen(
                         description = "Amount due ${formatEtb(order.total)}",
                     )
                     when {
+                        state.chapaOutcome != null -> {
+                            ChapaResultCard(
+                                outcome = state.chapaOutcome.orEmpty(),
+                                message = state.chapaMessage.orEmpty(),
+                                order = order,
+                                onRetry = viewModel::dismissChapaResult,
+                                onDone = onDone,
+                            )
+                        }
+                        state.chapaPayment != null -> {
+                            ChapaCheckoutCard(
+                                payment = state.chapaPayment!!,
+                                state = state,
+                                onOpenCheckout = viewModel::reopenChapaCheckout,
+                                onVerify = viewModel::verifyChapaPayment,
+                                onCancel = viewModel::cancelChapaPayment,
+                                onDone = onDone,
+                            )
+                        }
                         state.simulatedOutcome != null -> {
                             SimulatedResultCard(
                                 outcome = state.simulatedOutcome.orEmpty(),
@@ -213,9 +257,21 @@ fun PaymentScreen(
                         else -> {
                             val activePayment = state.activePayment
                             when {
+                                activePayment != null && activePayment.isChapaPending -> {
+                                    ChapaPendingCard(
+                                        payment = activePayment,
+                                        state = state,
+                                        onVerify = viewModel::verifyChapaPayment,
+                                        onCancel = viewModel::cancelChapaPayment,
+                                        onDone = onDone,
+                                    )
+                                }
                                 order.canPay -> PaymentMethods(
                                     state = state,
                                     order = order,
+                                    onStartChapa = viewModel::startChapaPayment,
+                                    onSelectChapaMethod = viewModel::selectChapaMethod,
+                                    onRetryChapa = viewModel::loadChapaOptions,
                                     onStartSimulated = viewModel::startSimulatedPayment,
                                     onSelectBank = viewModel::selectBankAccount,
                                     onReferenceChange = viewModel::onReferenceChange,
@@ -389,6 +445,9 @@ private fun PrimaryButton(
 private fun PaymentMethods(
     state: PaymentUiState,
     order: OrderDetail,
+    onStartChapa: () -> Unit,
+    onSelectChapaMethod: (String) -> Unit,
+    onRetryChapa: () -> Unit,
     onStartSimulated: () -> Unit,
     onSelectBank: (Int) -> Unit,
     onReferenceChange: (String) -> Unit,
@@ -397,11 +456,89 @@ private fun PaymentMethods(
     onRetryAccounts: () -> Unit,
 ) {
     InfoBanner(
-        text = "SIMULATED PAYMENT (DEMO): online payment in this app is an academic demonstration. No real bank or gateway is contacted and no real money moves.",
+        text = "ONLINE PAYMENT: Chapa runs in test mode only. Amounts are in ETB and no real money moves. The simulated payment is an academic demonstration that contacts no bank or gateway.",
         warning = true,
     )
 
-    SectionCard(title = "OPTION 1 · SIMULATED ONLINE PAYMENT (DEMO)") {
+    SectionCard(title = "OPTION 1 · CHAPA ONLINE PAYMENT (TEST MODE)") {
+        Text(
+            text = "Pay with Telebirr or another method enabled in Chapa. The payment page opens in your browser. This build uses Chapa test mode only.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        when {
+            state.isLoadingChapaOptions && state.chapaOptions.isEmpty() -> {
+                Text(
+                    text = "Loading Chapa payment methods...",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            !state.chapaConfigured && !state.isLoadingChapaOptions && state.chapaOptionsError == null -> {
+                Text(
+                    text = "Chapa online payment is not set up on the server. Use bank transfer or the simulated payment for now.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            state.chapaOptionsError != null && state.chapaOptions.isEmpty() -> {
+                ErrorSurface(message = state.chapaOptionsError)
+                OutlinedButton(
+                    onClick = onRetryChapa,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        contentColor = MaterialTheme.colorScheme.primary,
+                    ),
+                ) {
+                    Text("Try again")
+                }
+            }
+            else -> {
+                if (state.chapaOptions.isNotEmpty()) {
+                    Text(
+                        text = "Choose a method (optional). Chapa shows every enabled method on its checkout page.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    state.chapaOptions.forEach { method ->
+                        ChapaMethodChip(
+                            method = method,
+                            selected = state.selectedChapaMethod == method.slug,
+                            onClick = { onSelectChapaMethod(method.slug) },
+                        )
+                    }
+                }
+                if (state.chapaError != null) {
+                    ErrorSurface(message = state.chapaError)
+                }
+                if (state.chapaOptionsError != null) {
+                    ErrorSurface(message = state.chapaOptionsError)
+                }
+                if (state.chapaMessage != null && state.chapaOutcome == null) {
+                    Text(
+                        text = state.chapaMessage,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+                PrimaryButton(
+                    text = "Pay with Chapa",
+                    onClick = onStartChapa,
+                    busy = state.isStartingChapa,
+                    busyText = "Starting Chapa...",
+                )
+                Text(
+                    text = "Amount: ${formatEtb(order.total)} · Test mode · ETB",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+
+    SectionCard(title = "OPTION 2 · SIMULATED ONLINE PAYMENT (DEMO)") {
         Text(
             text = "Try the complete payment flow safely. On the next screen you choose if the simulated payment succeeds or fails.",
             style = MaterialTheme.typography.bodyMedium,
@@ -423,7 +560,7 @@ private fun PaymentMethods(
         }
     }
 
-    SectionCard(title = "OPTION 2 · BANK TRANSFER + RECEIPT UPLOAD") {
+    SectionCard(title = "OPTION 3 · BANK TRANSFER + RECEIPT UPLOAD") {
         Text(
             text = "Transfer the total to one of the demonstration bank accounts below, then submit the transfer reference and a photo of your receipt. The store reviews it by hand.",
             style = MaterialTheme.typography.bodyMedium,
@@ -523,6 +660,235 @@ private fun PaymentMethods(
                     busyText = "Submitting...",
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun ChapaMethodChip(
+    method: ChapaMethodInfo,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(16.dp),
+        color = if (selected) {
+            MaterialTheme.colorScheme.primaryContainer
+        } else {
+            MaterialTheme.colorScheme.surface
+        },
+        border = BorderStroke(
+            1.dp,
+            if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+        ),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = method.name,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                val detail = buildString {
+                    if (method.isMobileMoney) append("Mobile money")
+                    if (method.minAmount != null || method.maxAmount != null) {
+                        if (isNotEmpty()) append(" · ")
+                        append("Limit ")
+                        append(method.minAmount?.let { formatEtb(it) } ?: "-")
+                        append(" to ")
+                        append(method.maxAmount?.let { formatEtb(it) } ?: "-")
+                    }
+                }
+                if (detail.isNotBlank()) {
+                    Text(
+                        text = detail,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            if (selected) {
+                Icon(
+                    imageVector = Icons.Filled.CheckCircle,
+                    contentDescription = "Selected",
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ChapaCheckoutCard(
+    payment: PaymentInfo,
+    state: PaymentUiState,
+    onOpenCheckout: () -> Unit,
+    onVerify: () -> Unit,
+    onCancel: () -> Unit,
+    onDone: () -> Unit,
+) {
+    InfoBanner(text = "CHAPA (TEST MODE): complete the payment in the browser that opened. When you come back, the app asks the server to check the payment with Chapa. No real money moves in test mode.")
+    PaymentSummaryCard(payment = payment)
+    SectionCard(title = "CHAPA CHECKOUT") {
+        if (state.chapaMessage != null && state.chapaOutcome == null) {
+            Text(
+                text = state.chapaMessage,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (state.chapaError != null) {
+            ErrorSurface(message = state.chapaError)
+        }
+        PrimaryButton(
+            text = "I have finished - check payment status",
+            onClick = onVerify,
+            enabled = !state.isCancellingChapa,
+            busy = state.isVerifyingChapa,
+            busyText = "Checking with Chapa...",
+        )
+        OutlinedButton(
+            onClick = onOpenCheckout,
+            enabled = !state.isVerifyingChapa && !state.isCancellingChapa && !state.chapaCheckoutUrl.isNullOrBlank(),
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
+            colors = ButtonDefaults.outlinedButtonColors(
+                contentColor = MaterialTheme.colorScheme.primary,
+            ),
+        ) {
+            Text("Open Chapa checkout page again")
+        }
+        TextButton(
+            onClick = onCancel,
+            enabled = !state.isVerifyingChapa && !state.isCancellingChapa,
+            modifier = Modifier.align(Alignment.CenterHorizontally),
+        ) {
+            Text(
+                text = if (state.isCancellingChapa) "Cancelling..." else "Cancel this payment attempt",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        TextButton(
+            onClick = onDone,
+            modifier = Modifier.align(Alignment.CenterHorizontally),
+        ) {
+            Text("Back to order", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun ChapaPendingCard(
+    payment: PaymentInfo,
+    state: PaymentUiState,
+    onVerify: () -> Unit,
+    onCancel: () -> Unit,
+    onDone: () -> Unit,
+) {
+    InfoBanner(text = "CHAPA (TEST MODE): a payment with Chapa is not confirmed yet. If you paid, check the status. If you closed the browser, cancel this attempt and start again.")
+    PaymentSummaryCard(payment = payment)
+    SectionCard(title = "CHAPA PAYMENT PENDING") {
+        if (state.chapaMessage != null && state.chapaOutcome == null) {
+            Text(
+                text = state.chapaMessage,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (state.chapaError != null) {
+            ErrorSurface(message = state.chapaError)
+        }
+        PrimaryButton(
+            text = "I have finished - check payment status",
+            onClick = onVerify,
+            enabled = !state.isCancellingChapa,
+            busy = state.isVerifyingChapa,
+            busyText = "Checking with Chapa...",
+        )
+        TextButton(
+            onClick = onCancel,
+            enabled = !state.isVerifyingChapa && !state.isCancellingChapa,
+            modifier = Modifier.align(Alignment.CenterHorizontally),
+        ) {
+            Text(
+                text = if (state.isCancellingChapa) "Cancelling..." else "Cancel this payment attempt",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        TextButton(
+            onClick = onDone,
+            modifier = Modifier.align(Alignment.CenterHorizontally),
+        ) {
+            Text("Back to order", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun ChapaResultCard(
+    outcome: String,
+    message: String,
+    order: OrderDetail,
+    onRetry: () -> Unit,
+    onDone: () -> Unit,
+) {
+    val success = outcome == "paid" || outcome == "already_processed"
+    val retryable = outcome == "failed" || outcome == "cancelled" || outcome == "not_pending"
+    val title = when (outcome) {
+        "paid", "already_processed" -> "Payment successful"
+        "failed" -> "Payment failed"
+        "cancelled" -> "Payment cancelled"
+        "not_pending" -> "Payment attempt closed"
+        else -> "Payment needs review"
+    }
+    SectionCard {
+        Icon(
+            imageVector = if (success) Icons.Filled.CheckCircle else Icons.Filled.Warning,
+            contentDescription = null,
+            tint = if (success) Color(0xFF2E6B3E) else MaterialTheme.colorScheme.tertiary,
+            modifier = Modifier.size(40.dp),
+        )
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        Text(
+            text = message,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            text = "Order ${order.orderReference} · ${formatEtb(order.total)} · CHAPA (TEST MODE)",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (success) {
+            PrimaryButton(text = "View order", onClick = onDone)
+        } else if (retryable) {
+            PrimaryButton(text = "Try another payment method", onClick = onRetry)
+            OutlinedButton(
+                onClick = onDone,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    contentColor = MaterialTheme.colorScheme.primary,
+                ),
+            ) {
+                Text("Back to order")
+            }
+        } else {
+            PrimaryButton(text = "Back to order", onClick = onDone)
         }
     }
 }
@@ -908,6 +1274,8 @@ private fun PaymentSummaryCard(payment: PaymentInfo) {
             Text(
                 text = if (payment.simulated || payment.provider == "simulated") {
                     "SIMULATED PAYMENT (DEMO)"
+                } else if (payment.provider == "chapa") {
+                    "CHAPA (TEST MODE)"
                 } else if (payment.isBankTransfer) {
                     "Bank transfer"
                 } else {
@@ -924,6 +1292,17 @@ private fun PaymentSummaryCard(payment: PaymentInfo) {
         }
         payment.transactionReference?.takeIf { it.isNotBlank() }?.let {
             PaymentDetailRow("Reference", it)
+        }
+        payment.providerReference?.takeIf { it.isNotBlank() }?.let {
+            PaymentDetailRow("Chapa reference", it)
+        }
+        if (payment.provider == "chapa") {
+            payment.providerPaymentMethod?.takeIf { it.isNotBlank() }?.let {
+                PaymentDetailRow("Chapa method", it)
+            }
+            payment.providerStatus?.takeIf { it.isNotBlank() }?.let {
+                PaymentDetailRow("Chapa status", it)
+            }
         }
         if (payment.isBankTransfer) {
             PaymentDetailRow(

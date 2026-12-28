@@ -1,0 +1,210 @@
+◇ injected env (10) from .env
+[
+ {
+  "id": 255,
+  "order_id": 344,
+  "status": "paid",
+  "amount": "2080.00",
+  "currency": "ETB",
+  "transaction_reference": "LSfad518d8515e616c",
+  "gateway_transaction_id": "HCEfe1BXSx3C",
+  "provider": "chapa",
+  "provider_reference": "TEST1ce9088967f48b869992901769406d0e",
+  "provider_mode": "test",
+  "provider_status": "success",
+  "provider_service_fee_cents": 5200,
+  "idempotency_key": "chapa-LSfad518d8515e616c",
+  "verified_at": "2026-12-28T19:42:54.961Z"
+ },
+ {
+  "id": 290,
+  "order_id": 373,
+  "status": "paid",
+  "amount": "2080.00",
+  "currency": "ETB",
+  "transaction_reference": "LSc957f03b727e9abd",
+  "gateway_transaction_id": "HCbosQO7w1LR",
+  "provider": "chapa",
+  "provider_reference": "TEST6941ce3ec605ebda0c19ad8c2c16ad16",
+  "provider_mode": "test",
+  "provider_status": "success",
+  "provider_service_fee_cents": 5200,
+  "idempotency_key": "chapa-LSc957f03b727e9abd",
+  "verified_at": "2026-12-28T19:49:59.723Z"
+ },
+ {
+  "id": 291,
+  "order_id": 374,
+  "status": "paid",
+  "amount": "2080.00",
+  "currency": "ETB",
+  "transaction_reference": "LS88920355ee59a9ea",
+  "gateway_transaction_id": "HCRyHgBRclN4",
+  "provider": "chapa",
+  "provider_reference": "TESTb00afeab90491f3fad9b535df870bc3d",
+  "provider_mode": "test",
+  "provider_status": "success",
+  "provider_service_fee_cents": 5200,
+  "idempotency_key": "chapa-LS88920355ee59a9ea",
+  "verified_at": "2026-12-28T19:52:01.893Z"
+ },
+ {
+  "id": 292,
+  "order_id": 375,
+  "status": "failed",
+  "amount": "2080.00",
+  "currency": "ETB",
+  "transaction_reference": "LS1af958a6c8ba9a15",
+  "gateway_transaction_id": null,
+  "provider": "chapa",
+  "provider_reference": "TEST5b3973c7c3b87879e0c345944c8c21ef",
+  "provider_mode": "test",
+  "provider_status": "cancelled_by_customer",
+  "provider_service_fee_cents": null,
+  "idempotency_key": "chapa-LS1af958a6c8ba9a15",
+  "verified_at": null
+ },
+ {
+  "id": 293,
+  "order_id": 375,
+  "status": "paid",
+  "amount": "2080.00",
+  "currency": "ETB",
+  "transaction_reference": "LS14f2fdda8ddbc514",
+  "gateway_transaction_id": "HCDYYUg7mlMB",
+  "provider": "chapa",
+  "provider_reference": "TEST2e8ede6f47162a4f9a450fa20d2ffb83",
+  "provider_mode": "test",
+  "provider_status": "success",
+  "provider_service_fee_cents": 5200,
+  "idempotency_key": "chapa-LS14f2fdda8ddbc514",
+  "verified_at": "2026-12-28T19:52:24.016Z"
+ },
+ {
+  "id": 297,
+  "order_id": 378,
+  "status": "paid",
+  "amount": "2080.00",
+  "currency": "ETB",
+  "transaction_reference": "SB-BANK-1798487817264",
+  "gateway_transaction_id": null,
+  "provider": null,
+  "provider_reference": null,
+  "provider_mode": null,
+  "provider_status": null,
+  "provider_service_fee_cents": null,
+  "idempotency_key": null,
+  "verified_at": "2026-12-28T19:56:57.344Z"
+ },
+ {
+  "id": 298,
+  "order_id": 379,
+  "status": "failed",
+  "amount": "2080.00",
+  "currency": "ETB",
+  "transaction_reference": "SIMcda6f42735f595b0",
+  "gateway_transaction_id": null,
+  "provider": "simulated",
+  "provider_reference": null,
+  "provider_mode": null,
+  "provider_status": null,
+  "provider_service_fee_cents": null,
+  "idempotency_key": null,
+  "verified_at": null
+ },
+ {
+  "id": 299,
+  "order_id": 379,
+  "status": "paid",
+  "amount": "2080.00",
+  "currency": "ETB",
+  "transaction_reference": "SIMd1e3b0caf31e640a",
+  "gateway_transaction_id": "SIMTX-13969CB6C672",
+  "provider": "simulated",
+  "provider_reference": null,
+  "provider_mode": null,
+  "provider_status": null,
+  "provider_service_fee_cents": null,
+  "idempotency_key": null,
+  "verified_at": "2026-12-28T19:56:57.583Z"
+ }
+]
+[
+ {
+  "id": 344,
+  "order_reference": "LS-20261228-A653C726",
+  "status": "confirmed",
+  "total_amount": "2080.00",
+  "stock_reserved": true
+ },
+ {
+  "id": 373,
+  "order_reference": "LS-20261228-62991516",
+  "status": "confirmed",
+  "total_amount": "2080.00",
+  "stock_reserved": true
+ },
+ {
+  "id": 374,
+  "order_reference": "LS-20261228-7414C5BF",
+  "status": "confirmed",
+  "total_amount": "2080.00",
+  "stock_reserved": true
+ },
+ {
+  "id": 375,
+  "order_reference": "LS-20261228-E7F1E944",
+  "status": "confirmed",
+  "total_amount": "2080.00",
+  "stock_reserved": true
+ },
+ {
+  "id": 378,
+  "order_reference": "LS-20261228-CA5B6AF9",
+  "status": "confirmed",
+  "total_amount": "2080.00",
+  "stock_reserved": true
+ },
+ {
+  "id": 379,
+  "order_reference": "LS-20261228-F14B4F54",
+  "status": "confirmed",
+  "total_amount": "2080.00",
+  "stock_reserved": true
+ }
+]
+[
+ {
+  "id": 24,
+  "payment_id": 255,
+  "issue_type": "verification_amount_mismatch",
+  "status": "resolved",
+  "resolution_note": "Real Chapa sandbox verify returned 213200 cents (order 208000 + Chapa service fee 5200; receipt total 2132.00 ETB). Strict amount check fixed to accept order total + reported service fee; payment re-verified as paid and order confirmed."
+ }
+]
+[
+ {
+  "order_id": 344,
+  "from_status": null,
+  "to_status": "pending",
+  "reason": "Order created at checkout."
+ },
+ {
+  "order_id": 344,
+  "from_status": "pending",
+  "to_status": "confirmed",
+  "reason": "Payment verified."
+ },
+ {
+  "order_id": 375,
+  "from_status": null,
+  "to_status": "pending",
+  "reason": "Order created at checkout."
+ },
+ {
+  "order_id": 375,
+  "from_status": "pending",
+  "to_status": "confirmed",
+  "reason": "Payment verified."
+ }
+]

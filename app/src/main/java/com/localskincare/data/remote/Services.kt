@@ -50,6 +50,12 @@ interface PaymentApi {
     suspend fun initiateSimulated(orderId: Int): SimulatedInitiateResponseDto
     suspend fun completeSimulated(paymentId: Int, result: String): SimulatedCompleteResponseDto
     suspend fun uploadReceipt(paymentId: Int, fileName: String, contentType: String, bytes: ByteArray): PaymentResponseDto
+
+    // Chapa hosted checkout (test mode). The app never sends an amount.
+    suspend fun chapaMethods(): ChapaMethodsResponseDto
+    suspend fun initiateChapa(request: InitiateChapaRequestDto): ChapaInitiateResponseDto
+    suspend fun verifyChapa(paymentId: Int): ChapaVerifyResponseDto
+    suspend fun cancelChapa(paymentId: Int): PaymentResponseDto
 }
 
 class HttpPaymentApi(private val client: ApiClient) : PaymentApi {
@@ -82,6 +88,18 @@ class HttpPaymentApi(private val client: ApiClient) : PaymentApi {
             listOf(MultipartPart("receipt", fileName, contentType, bytes)),
         ),
     )
+
+    override suspend fun chapaMethods(): ChapaMethodsResponseDto =
+        client.getJson("/api/payments/chapa/methods")
+
+    override suspend fun initiateChapa(request: InitiateChapaRequestDto): ChapaInitiateResponseDto =
+        client.postJson("/api/payments/chapa/initiate", encodeJson(request))
+
+    override suspend fun verifyChapa(paymentId: Int): ChapaVerifyResponseDto =
+        client.postJson("/api/payments/$paymentId/chapa/verify", "{}")
+
+    override suspend fun cancelChapa(paymentId: Int): PaymentResponseDto =
+        client.postJson("/api/payments/$paymentId/cancel", "{}")
 }
 
 interface CatalogApi {

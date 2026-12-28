@@ -53,6 +53,7 @@ fun CustomerDto.toModel(): CustomerProfile = CustomerProfile(
     fullName = fullName,
     email = email,
     phone = phone,
+    emailVerified = emailVerified,
     createdAt = createdAt,
 )
 
@@ -84,6 +85,9 @@ fun PaymentDto.toModel(): PaymentInfo = PaymentInfo(
     transactionReference = transactionReference,
     gatewayTransactionId = gatewayTransactionId,
     provider = provider,
+    providerReference = providerReference,
+    providerStatus = providerStatus,
+    providerPaymentMethod = providerPaymentMethod,
     simulated = simulated || provider == "simulated",
     bankName = bankName,
     hasReceipt = hasReceipt,

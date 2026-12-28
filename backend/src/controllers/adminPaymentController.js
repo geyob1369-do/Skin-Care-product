@@ -15,6 +15,7 @@ import {
 import {
   approveManualPayment,
   rejectManualPayment,
+  verifyChapaPaymentForAdmin,
 } from '../services/paymentService.js';
 
 const PAYMENT_STATUSES = [
@@ -125,6 +126,23 @@ export async function approveAdminPaymentHandler(req, res) {
   res.status(200).json({
     outcome: result.outcome,
     ...(result.issueType ? { issueType: result.issueType } : {}),
+    payment,
+  });
+}
+
+// Provider-backed verification for Chapa payments. Admins cannot mark a Chapa
+// transaction paid manually: this endpoint asks Chapa's verify endpoint and
+// applies the verified result through the same rules as webhooks.
+export async function verifyChapaAdminPaymentHandler(req, res) {
+  const id = parseId(req.params.id, 'payment id');
+  const result = await verifyChapaPaymentForAdmin(id, req.admin.id, {
+    ipAddress: req.ip,
+  });
+  const payment = await getAdminPaymentById(id);
+  res.status(200).json({
+    outcome: result.outcome,
+    ...(result.issueType ? { issueType: result.issueType } : {}),
+    ...(result.reason ? { reason: result.reason } : {}),
     payment,
   });
 }

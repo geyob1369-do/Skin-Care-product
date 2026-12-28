@@ -21,6 +21,7 @@ import {
   listAdminPaymentsHandler,
   listAwaitingReviewPaymentsHandler,
   rejectAdminPaymentHandler,
+  verifyChapaAdminPaymentHandler,
 } from '../controllers/adminPaymentController.js';
 import {
   createAdminCategoryHandler,
@@ -89,6 +90,7 @@ router.get('/payments/:id', getAdminPaymentHandler);
 router.get('/payments/:id/receipt', getAdminReceiptHandler);
 router.post('/payments/:id/approve', approveAdminPaymentHandler);
 router.post('/payments/:id/reject', rejectAdminPaymentHandler);
+router.post('/payments/:id/verify-chapa', verifyChapaAdminPaymentHandler);
 
 // Orders and fulfilment.
 router.get('/orders', listAdminOrdersHandler);

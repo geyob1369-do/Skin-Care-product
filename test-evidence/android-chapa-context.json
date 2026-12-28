@@ -1,0 +1,55 @@
+{
+  "email": "android.chapa.1798488933529@example.test",
+  "password": "TestPass123",
+  "customerId": 227,
+  "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJlbWFpbCI6ImFuZHJvaWQuY2hhcGEuMTc5ODQ4ODkzMzUyOUBleGFtcGxlLnRlc3QiLCJpYXQiOjE3OTg0ODg5MzgsImV4cCI6MTc5ODU3NTMzOCwic3ViIjoiMjI3In0.KOitEkThgSFE4M1ceI9tO7FMVWMJyLGiqE_cVlk38SE",
+  "adminToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlblR5cGUiOiJhZG1pbiIsImVtYWlsIjoib3duZXJAbHVtYS5kZW1vIiwiaWF0IjoxNzk4NDg4OTQ0LCJleHAiOjE3OTg1MzIxNDQsImF1ZCI6ImxvY2FsLXNraW5jYXJlLWFkbWluLWFwaSIsImlzcyI6ImxvY2FsLXNraW5jYXJlLWFkbWluIiwic3ViIjoiMjgifQ.NT6BbyWhvfNfL8F3wDiU15AT6kL_TUsBQOvON0iDzvA",
+  "methods": {
+    "provider": "chapa",
+    "configured": true,
+    "mode": "test",
+    "currency": "ETB",
+    "methods": [
+      {
+        "slug": "test",
+        "name": "test",
+        "logo": "",
+        "isMobileMoney": false,
+        "minAmount": 1,
+        "maxAmount": 1000000
+      },
+      {
+        "slug": "awashbirr",
+        "name": "Awashbirr",
+        "logo": "https://assets.chapa.co/customer-uploads/awashbirr.svg",
+        "isMobileMoney": false,
+        "minAmount": 1,
+        "maxAmount": 100000
+      },
+      {
+        "slug": "mpesa",
+        "name": "M-Pesa",
+        "logo": "https://assets.chapa.co/customer-uploads/mpesa_logo.svg",
+        "isMobileMoney": false,
+        "minAmount": 0.01,
+        "maxAmount": 1000000
+      },
+      {
+        "slug": "telebirr",
+        "name": "telebirr",
+        "logo": "https://ethiopianlogos.com/logos/tele_birr/tele_birr.svg",
+        "isMobileMoney": false,
+        "minAmount": 1,
+        "maxAmount": 1000000
+      },
+      {
+        "slug": "cbebirr",
+        "name": "cbebirr",
+        "logo": "https://ethiopianlogos.com/logos/cbe_birr_light/cbe_birr_light.svg",
+        "isMobileMoney": false,
+        "minAmount": 1,
+        "maxAmount": 1000000
+      }
+    ]
+  }
+}

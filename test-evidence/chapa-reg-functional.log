@@ -1,0 +1,103 @@
+
+> local-skincare-backend@1.0.0 test:functional
+> node src/scripts/testFunctional.js
+
+◇ injected env (9) from .env
+PASS AUTH-01 Register a new customer
+PASS AUTH-02 Duplicate email registration is rejected
+PASS AUTH-03 Registration validates email format
+PASS AUTH-04 Registration rejects weak passwords
+PASS AUTH-05 Registration requires full name and valid phone
+PASS AUTH-06 Customer login returns a token for valid credentials
+PASS AUTH-07 Invalid login: wrong password and unknown email
+PASS AUTH-08 Login requires email and password
+PASS AUTH-09 Protected customer routes require a valid token
+PASS PROF-01 View own profile
+PASS PROF-02 Update full name and phone, persisted
+PASS PROF-03 Phone can be cleared with empty string
+PASS PROF-04 Profile update rejects invalid values and protected fields
+PASS ADDR-01 New customer has an empty address list
+PASS ADDR-02 First address becomes the default automatically
+PASS ADDR-03 Second address is non-default and default is unique
+PASS ADDR-04 Edit an address and make it the default
+PASS ADDR-05 Address validation rejects invalid input
+PASS ADDR-06 Customers cannot see or change another customer's addresses
+PASS ADDR-07 Deleting the default address promotes another address
+PASS ADDR-08 Deleting all addresses leaves an empty list; missing id returns 404
+PASS ADDR-09 A customer can save at most 20 addresses
+PASS CAT-01 Categories endpoint lists categories
+PASS CAT-02 Product list returns available products with prices and pagination
+PASS CAT-03 Filter products by category (name and id)
+PASS CAT-04 Search, sort and invalid sort handling
+PASS CAT-05 Product details by id and slug; missing or hidden product returns 404
+PASS CAT-06 Invalid catalog query parameters are rejected
+PASS CART-01 New customer gets an empty persistent cart
+PASS CART-02 Add a product and check line subtotal
+PASS CART-03 Adding the same product merges quantity without duplicates
+PASS CART-04 Change quantity up and down
+PASS CART-05 Quantity validation rejects invalid values
+PASS CART-06 Cart enforces stock limits and product availability
+PASS CART-07 Multi-item cart totals are exact
+PASS CART-08 One customer cannot change another customer's cart item
+PASS CART-09 Remove one item then clear the cart
+PASS CHK-01 Checkout rejects an empty cart
+PASS CHK-02 Checkout requires a complete, valid delivery address
+PASS CHK-03 Checkout creates exactly one order with correct totals and snapshots
+PASS CHK-04 Second checkout on the emptied cart creates no duplicate order
+PASS CHK-05 Insufficient stock at checkout rolls back everything
+PASS PAY-01 Start a simulated payment session
+PASS PAY-02 A second active payment for the same order is blocked
+PASS PAY-03 Simulated failure is recorded and leaves the order payable
+PASS PAY-04 Retry after failure creates a new payment, not a new order
+PASS PAY-05 Simulated success confirms the payment and order without deducting stock twice
+PASS PAY-06 Completed simulated payment cannot be completed again or duplicated
+PASS PAY-07 Simulated payment input validation and ownership
+PASS PAY-08 Bank accounts list and bank transfer submission
+PASS PAY-09 Bank transfer rejects duplicate reference, unknown bank, active payment and invalid input
+PASS PAY-10 Receipt upload validation rejects missing, fake, wrong-type and oversized files
+PASS PAY-11 Valid receipt upload moves bank transfer to under review
+PASS PAY-12 Receipts are private to the owner and admin
+PASS PAY-13 Uploading a receipt to non-bank or inactive payments is rejected
+PASS PAY-14 Admin cannot approve without a receipt or approve a simulated payment
+PASS PAY-15 Admin approval confirms payment and order consistently without double stock deduction
+PASS PAY-16 Approved payment cannot be approved or rejected again
+PASS PAY-17 Admin rejection requires a reason and stores it for the customer
+PASS PAY-18 Rejected payment cannot be approved or receive a receipt; customer can retry
+PASS PAY-19 Admin cancels an unpaid order after rejected payments and restores stock once
+PASS PAY-20 Amount mismatch on approval creates a reconciliation issue, not a paid order
+PASS PAY-21 Online gateway route reports not configured; webhooks reject unknown providers
+PASS ORD-01 Order history lists only the customer's own orders with pagination
+PASS ORD-02 Order details include items, payments, delivery, timeline and ownership checks
+PASS ORD-03 Customer cancellation restores reserved stock exactly once and writes history
+PASS ORD-04 Cancellation is blocked for paid, confirmed, active-payment and other customers' orders
+PASS ORD-05 Order list and detail validate paging and id parameters
+PASS ORD-06 Customer B order flow: pending order is isolated and cancellable
+PASS INV-01 Admin stock adjustment updates stock and records history
+PASS INV-02 Stock adjustment validates input
+PASS INV-03 Deactivating a product hides it and blocks cart/checkout with it
+PASS INV-04 Cart item of a product that becomes unavailable cannot be checked out
+PASS ADM-01 Admin login success and failure cases
+PASS ADM-02 Admin routes reject missing tokens and customer tokens
+PASS ADM-03 Admin status management protects self and revokes access immediately
+PASS ADM-04 Dashboard summary matches the database aggregates
+PASS ADM-05 Admin product create, validation, edit, duplicate slug
+PASS ADM-06 Product delete removes product, keeps order snapshots, and rejects missing ids
+PASS ADM-07 Category create, duplicate, update, delete protection
+PASS ADM-08 Bank account create, duplicate, edit, deactivate/reactivate
+PASS ADM-09 Customer directory: list, search, details, orders, missing id
+PASS ADM-10 Admin payment lists, awaiting review, detail, filters and validation
+PASS ADM-11 Reconciliation issue list, detail, resolve, and repeat-resolve rejection
+PASS ADM-12 Admin orders list, search, filters and invalid query handling
+PASS DEL-01 Full delivery workflow: confirmed → processing → ready_for_delivery → out_for_delivery → delivered
+PASS DEL-02 Legacy delivery path still works: confirmed → processing → shipped → delivered
+PASS DEL-03 Invalid delivery status transitions are rejected
+PASS DEL-04 Admin order status route validates parameters and admin access
+PASS SEC-01 SQL-injection style inputs are handled safely
+PASS SEC-02 Admin login rate limiting blocks brute force after 5 failures
+PASS SEC-03 Malformed JSON, unknown routes and wrong HTTP methods return JSON errors
+PASS SEC-04 Admin endpoints reject customer tokens and body tampering
+PASS SEC-05 Customer payment listing and single-payment access are owner-only
+PASS ERR-01 Health endpoint reports degraded when the database is unavailable
+PASS ERR-02 Admin dashboard proxy returns 502 JSON when the backend is unreachable
+
+96 test cases: 96 passed, 0 failed. Results: C:\Users\Rinatoh\OneDrive\Documents\ChatGPT\skin-care\test-evidence\api-functional-results.json

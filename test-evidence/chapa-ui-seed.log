@@ -1,0 +1,2 @@
+Mock Chapa listening on http://127.0.0.1:5199
+READY {"mockOnly":true,"createdAt":"2026-12-27T08:43:09.735Z","productId":15,"productName":"Citrus Glow Essence","orderId":282,"orderReference":"LS-20261227-C5CEB5E1","orderTotal":2080,"paymentId":196,"transactionReference":"LS1cb7ba09c1a2e532","providerReference":"MOCKCHAPA17983609897211","checkoutUrl":"http://127.0.0.1:5199/checkout/MOCKCHAPA17983609897211"}

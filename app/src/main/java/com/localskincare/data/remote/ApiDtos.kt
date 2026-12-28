@@ -7,7 +7,7 @@ import kotlinx.serialization.Serializable
 data class ApiErrorEnvelope(val error: ApiErrorBody)
 
 @Serializable
-data class ApiErrorBody(val status: Int = 0, val message: String = "")
+data class ApiErrorBody(val status: Int = 0, val message: String = "", val code: String? = null)
 
 // Catalog
 @Serializable
@@ -73,6 +73,7 @@ data class CustomerDto(
     val fullName: String,
     val email: String,
     val phone: String? = null,
+    val emailVerified: Boolean = false,
     val createdAt: String? = null,
     val updatedAt: String? = null,
 )
@@ -83,6 +84,7 @@ data class AuthResponseDto(
     val token: String,
     val tokenType: String = "Bearer",
     val expiresIn: String? = null,
+    val message: String? = null,
 )
 
 @Serializable
@@ -173,6 +175,11 @@ data class PaymentDto(
     val transactionReference: String? = null,
     val gatewayTransactionId: String? = null,
     val provider: String? = null,
+    val providerReference: String? = null,
+    val providerMode: String? = null,
+    val providerPaymentMethod: String? = null,
+    val providerStatus: String? = null,
+    val checkoutExpiresAt: String? = null,
     val simulated: Boolean = false,
     val bankName: String? = null,
     val hasReceipt: Boolean = false,
@@ -232,6 +239,58 @@ data class SimulatedCompleteResponseDto(
     val gatewayReference: String? = null,
     val payment: PaymentDto,
     val order: SimulatedOrderSummaryDto? = null,
+)
+
+// Chapa hosted checkout (test mode). Amounts are always set by the server.
+@Serializable
+data class ChapaMethodDto(
+    val slug: String,
+    val name: String,
+    val logo: String? = null,
+    val isMobileMoney: Boolean = false,
+    val minAmount: Double? = null,
+    val maxAmount: Double? = null,
+)
+
+@Serializable
+data class ChapaMethodsResponseDto(
+    val provider: String = "chapa",
+    val configured: Boolean = false,
+    val mode: String = "test",
+    val currency: String = "ETB",
+    val methods: List<ChapaMethodDto> = emptyList(),
+)
+
+@Serializable
+data class InitiateChapaRequestDto(
+    val orderId: Int,
+    val preferredPaymentMethods: List<String>? = null,
+)
+
+@Serializable
+data class ChapaInitiateResponseDto(
+    val payment: PaymentDto,
+    val checkoutUrl: String,
+    val provider: String? = null,
+    val providerReference: String? = null,
+    val mode: String? = null,
+    val expiresAt: String? = null,
+)
+
+@Serializable
+data class ChapaOrderSummaryDto(
+    val id: Int,
+    val orderReference: String = "",
+    val status: String = "",
+)
+
+@Serializable
+data class ChapaVerifyResponseDto(
+    val outcome: String,
+    val issueType: String? = null,
+    val reason: String? = null,
+    val payment: PaymentDto,
+    val order: ChapaOrderSummaryDto? = null,
 )
 
 // Cart
@@ -303,6 +362,14 @@ data class OrderItemDto(
     val lineSubtotal: Double,
 )
 
+/** Admin who changed the order status, or null for system/customer actions. */
+@Serializable
+data class StatusChangedByDto(
+    val id: Int? = null,
+    val fullName: String? = null,
+    val role: String? = null,
+)
+
 @Serializable
 data class OrderStatusHistoryDto(
     val id: Int,
@@ -310,7 +377,7 @@ data class OrderStatusHistoryDto(
     val toStatus: String,
     val reason: String? = null,
     val createdAt: String? = null,
-    val changedBy: Int? = null,
+    val changedBy: StatusChangedByDto? = null,
 )
 
 @Serializable

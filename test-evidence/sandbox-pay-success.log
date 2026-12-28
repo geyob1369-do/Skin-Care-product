@@ -1,0 +1,8 @@
+STEP page loaded: https://checkout.chapa.global/test/payment/hosted/TEST1ce9088967f48b869992901769406d0e | Chapa Checkout
+STEP phone entered: 251900000000
+STEP pay clicked: Pay using Test Mode
+STEP after pay: {"changed":true,"url":"https://checkout.chapa.global/test/receipt/HCEfe1BXSx3C","title":"CHECKOUT"}
+--- PAGE TEXT ---
+
+--- END PAGE TEXT ---
+Result: C:\Users\Rinatoh\OneDrive\Documents\ChatGPT\skin-care\test-evidence\sandbox-pay-success.json

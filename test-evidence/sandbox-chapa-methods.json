@@ -1,0 +1,49 @@
+HTTP 200
+{
+ "provider": "chapa",
+ "configured": true,
+ "mode": "test",
+ "currency": "ETB",
+ "methods": [
+  {
+   "slug": "test",
+   "name": "test",
+   "logo": "",
+   "isMobileMoney": false,
+   "minAmount": 1,
+   "maxAmount": 1000000
+  },
+  {
+   "slug": "awashbirr",
+   "name": "Awashbirr",
+   "logo": "https://assets.chapa.co/customer-uploads/awashbirr.svg",
+   "isMobileMoney": false,
+   "minAmount": 1,
+   "maxAmount": 100000
+  },
+  {
+   "slug": "mpesa",
+   "name": "M-Pesa",
+   "logo": "https://assets.chapa.co/customer-uploads/mpesa_logo.svg",
+   "isMobileMoney": false,
+   "minAmount": 0.01,
+   "maxAmount": 1000000
+  },
+  {
+   "slug": "telebirr",
+   "name": "telebirr",
+   "logo": "https://ethiopianlogos.com/logos/tele_birr/tele_birr.svg",
+   "isMobileMoney": false,
+   "minAmount": 1,
+   "maxAmount": 1000000
+  },
+  {
+   "slug": "cbebirr",
+   "name": "cbebirr",
+   "logo": "https://ethiopianlogos.com/logos/cbe_birr_light/cbe_birr_light.svg",
+   "isMobileMoney": false,
+   "minAmount": 1,
+   "maxAmount": 1000000
+  }
+ ]
+}

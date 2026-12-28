@@ -1,0 +1,114 @@
+{
+  "context": {
+    "paymentId": 255,
+    "orderId": 344,
+    "orderReference": "LS-20261228-A653C726",
+    "providerReference": "TEST1ce9088967f48b869992901769406d0e"
+  },
+  "checks": [
+    {
+      "name": "No open amount-mismatch reconciliation issue remains for payment",
+      "passed": true,
+      "detail": "none open"
+    },
+    {
+      "name": "Admin API payment is paid Chapa test mode",
+      "passed": true,
+      "detail": "status=paid provider=chapa mode=test"
+    },
+    {
+      "name": "Admin API order is confirmed",
+      "passed": true,
+      "detail": "order=confirmed"
+    },
+    {
+      "name": "Payments list shows Payment #255 as Chapa hosted checkout, CHAPA · TEST, Paid",
+      "passed": true,
+      "detail": "Payment #255 Chapa hosted checkout CHAPA · TEST LS-20261228-A653C726 Order status: Confirmed Sandbox Test Buyer sandbox.buyer.1798486023018@example.test ETB 2,080.00 Paid Dec 28, 2026, 10:35 PM View"
+    },
+    {
+      "name": "Detail modal shows Paid, CHAPA · TEST badge and test-mode banner",
+      "passed": true,
+      "detail": "Paid + CHAPA · TEST + CHAPA (TEST MODE)"
+    },
+    {
+      "name": "Detail modal shows provider chapa, mode test, Chapa status success",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "Detail modal shows the real Chapa reference, gateway transaction ID and merchant reference",
+      "passed": true,
+      "detail": "Chapa ref TEST1ce9088967f48b869992901769406d0e; gateway HCEfe1BXSx3C; merchant ref LSfad518d8515e616c"
+    },
+    {
+      "name": "Detail modal shows amount 2,080.00 ETB, order Confirmed, verified timestamp, and no manual approve/reject or Verify button",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "Orders list shows the sandbox order as Confirmed with total 2,080.00 ETB",
+      "passed": true,
+      "detail": "LS-20261228-A653C726 Order #344 Sandbox Test Buyer +251911223344 sandbox.buyer.1798486023018@example.test Dec 28, 2026, 10:27 PM 1 ETB 2,080.00 Online Gateway Paid Confirmed View"
+    },
+    {
+      "name": "Order detail shows Confirmed, Sandbox Test Buyer, Citrus Glow Essence, 2,080.00 ETB, and the paid online payment with gateway ID",
+      "passed": true,
+      "detail": ""
+    }
+  ],
+  "screenshots": [
+    "screenshots/functional-testing/sandbox/admin-01-payments-list-sandbox.png",
+    "screenshots/functional-testing/sandbox/admin-02-payment-detail-sandbox.png",
+    "screenshots/functional-testing/sandbox/admin-03-order-detail-sandbox.png"
+  ],
+  "adminApi": {
+    "payment": {
+      "id": 255,
+      "orderId": 344,
+      "customerId": 195,
+      "paymentMethod": "online_gateway",
+      "status": "paid",
+      "amount": 2080,
+      "currency": "ETB",
+      "transactionReference": "LSfad518d8515e616c",
+      "gatewayTransactionId": "HCEfe1BXSx3C",
+      "provider": "chapa",
+      "providerReference": "TEST1ce9088967f48b869992901769406d0e",
+      "providerMode": "test",
+      "providerPaymentMethod": "",
+      "providerStatus": "success",
+      "checkoutExpiresAt": "2026-12-29T19:35:28.672Z",
+      "simulated": false,
+      "chapa": true,
+      "bankName": null,
+      "hasReceipt": false,
+      "receiptUploadedAt": null,
+      "receiptMimeType": null,
+      "receiptSizeBytes": null,
+      "statusMessage": null,
+      "rejectionReason": null,
+      "reviewedAt": null,
+      "reviewedBy": null,
+      "verifiedAt": "2026-12-28T19:42:54.961Z",
+      "createdAt": "2026-12-28T19:35:25.769Z",
+      "updatedAt": "2026-12-28T19:42:54.961Z",
+      "order": {
+        "id": 344,
+        "status": "confirmed",
+        "total": 2080,
+        "createdAt": "2026-12-28T19:27:04.458Z"
+      },
+      "customer": {
+        "id": 195,
+        "fullName": "Sandbox Test Buyer",
+        "email": "sandbox.buyer.1798486023018@example.test"
+      }
+    },
+    "orderStatus": "confirmed"
+  },
+  "paymentModalText": "Payment #255 Order #344 · Paid Paid CHAPA · TEST Chapa hosted checkout CHAPA (TEST MODE): this payment was started with a Chapa test key. Amounts are in ETB and no real money moves. A Chapa payment becomes paid only after the server verifies it with Chapa. Admins cannot mark it paid manually. Payment information Payment method Chapa hosted checkout Amount ETB 2,080.00 Payment status Paid Transaction reference LSfad518d8515e616c Gateway transaction ID HCEfe1BXSx3C Provider chapa Provider mode test Chapa reference TEST1ce9088967f48b869992901769406d0e Chapa payment method — Chapa status success Checkout expires Dec 29, 2026, 10:35 PM Bank name — Created Dec 28, 2026, 10:35 PM Verified at Dec 28, 2026, 10:42 PM Receipt Not uploaded Receipt size — Reviewed by — Reviewed at — Order status Confirmed Order total ETB 2,080.00 Customer Full name Sandbox Test Buyer Email sandbox.buyer.1798486023018@example.test Customer ID #195 Chapa payments are confirmed only by verified provider evidence. Close",
+  "orderModalText": "Order LS-20261228-A653C726 Dec 28, 2026, 10:27 PM · Confirmed LS-20261228-A653C726 Confirmed Created Dec 28, 2026, 10:27 PM Start preparing Customer information Full name Sandbox Test Buyer Phone number +251911223344 Email sandbox.buyer.1798486023018@example.test Delivery information Recipient name Sandbox Test Buyer Phone number +251911223344 Region Addis Ababa City Addis Ababa Subcity Bole Woreda Woreda 05 Specific address Bole Road, Building 9, Apartment 3 Delivery instructions Sandbox test order Order items (1) Product Unit price Quantity Subtotal Citrus Glow Essence Product #15 ETB 1,980.00 1 ETB 1,980.00 Order summary Order reference LS-20261228-A653C726 Creation date Dec 28, 2026, 10:27 PM Current order status Confirmed Subtotal ETB 1,980.00 Delivery fee ETB 100.00 Total ETB 2,080.00 Payment information Payment #255 Online Gateway · ETB 2,080.00 Paid Online payments are confirmed only by verified gateway webhooks. Payment method Online Gateway Payment status Paid Amount ETB 2,080.00 Transaction reference LSfad518d8515e616c Bank name — Gateway transaction ID HCEfe1BXSx3C Payment submitted Dec 28, 2026, 10:35 PM Receipt Not uploaded Receipt uploaded at — Reviewed by — Reviewed at — Verified at Dec 28, 2026, 10:42 PM Payment #254 Online Gateway · ETB 2,080.00 Failed Online payments are confirmed only by verified gateway webhooks. Payment method Online Gateway Payment status Failed Amount ETB 2,080.00 Transaction reference LS572a14773e415113 Bank name — Gateway transaction ID — Payment submitted Dec 28, 2026, 10:27 PM Receipt Not uploaded Receipt uploaded at — Reviewed by — Reviewed at — Verified at — Could not initialize online payment. Payment verification history No payment review actions have been recorded yet. Order status history Created → Pending System or customer · Dec 28, 2026, 10:27 PM Order created at checkout. Pending → Confirmed System or customer · Dec 28, 2026, 10:42 PM Payment verified.",
+  "finishedAt": "2026-12-28T19:55:34.542Z",
+  "failed": 0
+}

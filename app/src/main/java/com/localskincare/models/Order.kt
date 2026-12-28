@@ -10,6 +10,9 @@ data class PaymentInfo(
     val transactionReference: String?,
     val gatewayTransactionId: String?,
     val provider: String?,
+    val providerReference: String? = null,
+    val providerStatus: String? = null,
+    val providerPaymentMethod: String? = null,
     val simulated: Boolean,
     val bankName: String?,
     val hasReceipt: Boolean,
@@ -29,7 +32,44 @@ data class PaymentInfo(
     /** A bank transfer created but without a receipt yet. */
     val needsReceipt: Boolean
         get() = isBankTransfer && !hasReceipt && status in setOf("pending", "submitted")
+
+    /** A Chapa test-mode payment started but not yet confirmed by the server. */
+    val isChapaPending: Boolean
+        get() = provider == "chapa" && status == "pending"
 }
+
+/** One payment method that Chapa offers for this merchant (ETB only). */
+data class ChapaMethodInfo(
+    val slug: String,
+    val name: String,
+    val logo: String? = null,
+    val isMobileMoney: Boolean = false,
+    val minAmount: Double? = null,
+    val maxAmount: Double? = null,
+)
+
+/** Chapa methods from the backend. `configured=false` means Chapa is off. */
+data class ChapaOptions(
+    val configured: Boolean,
+    val methods: List<ChapaMethodInfo>,
+)
+
+/** Result of starting a Chapa hosted checkout. */
+data class ChapaInitiateInfo(
+    val payment: PaymentInfo,
+    val checkoutUrl: String,
+    val providerReference: String?,
+    val expiresAt: String?,
+)
+
+/** Result of asking the backend to verify a Chapa payment with Chapa. */
+data class ChapaVerifyInfo(
+    val outcome: String,
+    val issueType: String?,
+    val reason: String?,
+    val payment: PaymentInfo,
+    val orderStatus: String?,
+)
 
 /** One status change in the order timeline. */
 data class OrderStatusEvent(

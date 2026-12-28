@@ -60,6 +60,27 @@ function parseOptionalHttpsUrl(value, name) {
   return trimmed;
 }
 
+// Chapa integration starts in TEST mode only. The environment is selected by
+// the API key prefix: CHAPA_TEST_... is accepted, CHAPA_LIVE_... is rejected.
+// An empty value disables the Chapa integration without blocking the server.
+function parseChapaSecretKey(value) {
+  const key = (value ?? '').trim();
+  if (!key) {
+    return '';
+  }
+  if (key.startsWith('CHAPA_LIVE_')) {
+    throw new Error(
+      'CHAPA_SECRET_KEY is a live key. Live mode is disabled for this project; use a CHAPA_TEST_ test key.'
+    );
+  }
+  if (!key.startsWith('CHAPA_TEST_')) {
+    throw new Error(
+      'CHAPA_SECRET_KEY must be a Chapa test key that starts with CHAPA_TEST_. Do not use a real production key.'
+    );
+  }
+  return key;
+}
+
 // Admin tokens always use a different signing key than customer tokens.
 // ADMIN_JWT_SECRET is recommended in production. When it is not set, derive a
 // domain-separated admin key from JWT_SECRET so the two token types never
@@ -78,6 +99,9 @@ function resolveAdminJwtSecret() {
     .update('local-skincare-admin-jwt-v1')
     .digest('hex');
 }
+
+const chapaSecretKey = parseChapaSecretKey(process.env.CHAPA_SECRET_KEY);
+const explicitGateway = (process.env.PAYMENT_GATEWAY ?? '').trim().toLowerCase();
 
 export const config = Object.freeze({
   port: parsePort(process.env.PORT, 5000, 'PORT'),
@@ -101,7 +125,9 @@ export const config = Object.freeze({
   }),
   payments: Object.freeze({
     // Empty means no online gateway is selected; online payment returns 503.
-    gatewayProvider: (process.env.PAYMENT_GATEWAY ?? '').trim().toLowerCase(),
+    // When PAYMENT_GATEWAY is empty but a Chapa test key is configured, Chapa
+    // is selected automatically.
+    gatewayProvider: explicitGateway || (chapaSecretKey ? 'chapa' : ''),
     // Private receipt storage folder, outside any public/static folder.
     receiptStorageDir: path.resolve(
       parseOptionalText(process.env.RECEIPT_STORAGE_DIR) ||
@@ -109,8 +135,14 @@ export const config = Object.freeze({
     ),
     // Chapa v2 credentials. Never commit real values to source control.
     chapa: Object.freeze({
-      secretKey: parseOptionalText(process.env.CHAPA_SECRET_KEY) ?? '',
+      // Chapa test mode only. The key prefix is validated above.
+      mode: 'test',
+      secretKey: chapaSecretKey,
       webhookSecret: parseOptionalText(process.env.CHAPA_WEBHOOK_SECRET) ?? '',
+      // Optional Basic Auth webhook authentication (alternative to the
+      // x-chapa-signature HMAC mechanism).
+      webhookUsername: parseOptionalText(process.env.CHAPA_WEBHOOK_USERNAME) ?? '',
+      webhookPassword: parseOptionalText(process.env.CHAPA_WEBHOOK_PASSWORD) ?? '',
       baseUrl: parseHttpUrl(process.env.CHAPA_BASE_URL, 'https://api.chapa.global', 'CHAPA_BASE_URL'),
       callbackUrl: parseOptionalHttpsUrl(process.env.CHAPA_CALLBACK_URL, 'CHAPA_CALLBACK_URL'),
       returnUrl: parseOptionalHttpsUrl(process.env.CHAPA_RETURN_URL, 'CHAPA_RETURN_URL'),

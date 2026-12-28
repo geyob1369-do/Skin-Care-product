@@ -1,0 +1,42 @@
+{
+  "label": "success",
+  "phone": "251900000000",
+  "checkoutUrl": "https://checkout.chapa.global/test/payment/hosted/TEST1ce9088967f48b869992901769406d0e",
+  "startedAt": "2026-12-28T19:39:35.736Z",
+  "steps": [
+    {
+      "step": "page loaded",
+      "detail": "https://checkout.chapa.global/test/payment/hosted/TEST1ce9088967f48b869992901769406d0e | Chapa Checkout",
+      "at": "2026-12-28T19:39:42.173Z"
+    },
+    {
+      "step": "phone entered",
+      "detail": "251900000000",
+      "at": "2026-12-28T19:39:42.411Z"
+    },
+    {
+      "step": "pay clicked",
+      "detail": "Pay using Test Mode",
+      "at": "2026-12-28T19:39:42.778Z"
+    },
+    {
+      "step": "after pay",
+      "detail": {
+        "changed": true,
+        "url": "https://checkout.chapa.global/test/receipt/HCEfe1BXSx3C",
+        "title": "CHECKOUT"
+      },
+      "at": "2026-12-28T19:39:45.293Z"
+    }
+  ],
+  "screenshots": [
+    "screenshots/functional-testing/sandbox/success-01-form.png",
+    "screenshots/functional-testing/sandbox/success-02-phone.png",
+    "screenshots/functional-testing/sandbox/success-03-result.png"
+  ],
+  "finalUrl": "https://checkout.chapa.global/test/receipt/HCEfe1BXSx3C",
+  "finalTitle": "CHECKOUT",
+  "pageText": "",
+  "ok": true,
+  "finishedAt": "2026-12-28T19:39:45.555Z"
+}

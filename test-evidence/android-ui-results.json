@@ -1,0 +1,276 @@
+{
+  "phase": 1,
+  "updatedAt": "2026-12-24T18:39:47Z",
+  "results": [
+    {
+      "id": "AND-01",
+      "component": "Android app",
+      "feature": "Catalog (guest)",
+      "title": "Guest home loads catalog from backend",
+      "preconditions": "App installed (debug build) on emulator-5556; backend on http://10.0.2.2:5000.",
+      "steps": "Clear app data, launch app, check Home sections and scroll.",
+      "expected": "Home shows hero, categories and product sections without sign-in.",
+      "status": "FAIL",
+      "actual": "AssertionError: App home screen did not load in time",
+      "screenshots": [
+        "C:\\Users\\Rinatoh\\OneDrive\\Documents\\ChatGPT\\skin-care\\test-evidence\\debug\\AND-01-failure.png"
+      ],
+      "durationMs": 190521
+    },
+    {
+      "id": "AND-02",
+      "component": "Android app",
+      "feature": "Customer authentication",
+      "title": "Registration form validation errors",
+      "preconditions": "App installed (debug build) on emulator-5556; backend on http://10.0.2.2:5000.",
+      "steps": "Profile > Create account > submit empty; fill fields with mismatched confirm password > submit.",
+      "expected": "Required field errors shown; mismatched passwords show \"Passwords do not match.\" and no account is created.",
+      "status": "FAIL",
+      "actual": "AssertionError: Bottom tab not found: Profile",
+      "screenshots": [
+        "C:\\Users\\Rinatoh\\OneDrive\\Documents\\ChatGPT\\skin-care\\test-evidence\\debug\\AND-02-failure.png"
+      ],
+      "durationMs": 23158
+    },
+    {
+      "id": "AND-03",
+      "component": "Android app",
+      "feature": "Customer authentication",
+      "title": "Register a new account in the app",
+      "preconditions": "App installed (debug build) on emulator-5556; backend on http://10.0.2.2:5000.",
+      "steps": "Fix confirm password and submit the registration form.",
+      "expected": "Account created via POST /api/auth/register, signed in, profile shows the new name and email; DB row exists.",
+      "status": "FAIL",
+      "actual": "AssertionError: Field label not found: 'Confirm password'",
+      "screenshots": [
+        "C:\\Users\\Rinatoh\\OneDrive\\Documents\\ChatGPT\\skin-care\\test-evidence\\debug\\AND-03-failure.png"
+      ],
+      "durationMs": 193236
+    },
+    {
+      "id": "AND-04",
+      "component": "Android app",
+      "feature": "Customer authentication",
+      "title": "Logout and protected screen gating",
+      "preconditions": "App installed (debug build) on emulator-5556; backend on http://10.0.2.2:5000.",
+      "steps": "Profile > Logout > confirm \"Log out\"; open Orders tab.",
+      "expected": "Session cleared; Profile shows sign-in; Orders shows a sign-in prompt instead of data.",
+      "status": "FAIL",
+      "actual": "AssertionError: Could not find tappable text='Logout' contains=None desc=None",
+      "screenshots": [
+        "C:\\Users\\Rinatoh\\OneDrive\\Documents\\ChatGPT\\skin-care\\test-evidence\\debug\\AND-04-failure.png"
+      ],
+      "durationMs": 203574
+    },
+    {
+      "id": "AND-05",
+      "component": "Android app",
+      "feature": "Customer authentication",
+      "title": "Invalid login shows an error",
+      "preconditions": "App installed (debug build) on emulator-5556; backend on http://10.0.2.2:5000.",
+      "steps": "Profile > enter registered email with a wrong password > Sign in.",
+      "expected": "Error \"Invalid email or password.\" is shown; user stays signed out.",
+      "status": "FAIL",
+      "actual": "AssertionError: Bottom tab not found: Profile",
+      "screenshots": [
+        "C:\\Users\\Rinatoh\\OneDrive\\Documents\\ChatGPT\\skin-care\\test-evidence\\debug\\AND-05-failure.png"
+      ],
+      "durationMs": 17260
+    },
+    {
+      "id": "AND-06",
+      "component": "Android app",
+      "feature": "Empty states",
+      "title": "Login works and new account shows empty states",
+      "preconditions": "App installed (debug build) on emulator-5556; backend on http://10.0.2.2:5000.",
+      "steps": "Sign in with the new account; open Orders, Cart and Delivery Addresses.",
+      "expected": "All three screens show their empty states (no orders, empty bag, no saved addresses).",
+      "status": "FAIL",
+      "actual": "AssertionError: Field label not found: 'Password'",
+      "screenshots": [
+        "C:\\Users\\Rinatoh\\OneDrive\\Documents\\ChatGPT\\skin-care\\test-evidence\\debug\\AND-06-failure.png"
+      ],
+      "durationMs": 178210
+    },
+    {
+      "id": "AND-07",
+      "component": "Android app",
+      "feature": "Customer profile",
+      "title": "Edit profile saves name and phone",
+      "preconditions": "App installed (debug build) on emulator-5556; backend on http://10.0.2.2:5000.",
+      "steps": "Profile > Edit profile > change full name and phone > Save changes.",
+      "expected": "PATCH /api/users/me succeeds, profile shows new values and DB persists them.",
+      "status": "FAIL",
+      "actual": "AssertionError: profile not visible",
+      "screenshots": [
+        "C:\\Users\\Rinatoh\\OneDrive\\Documents\\ChatGPT\\skin-care\\test-evidence\\debug\\AND-07-failure.png"
+      ],
+      "durationMs": 12843
+    },
+    {
+      "id": "AND-08",
+      "component": "Android app",
+      "feature": "Addresses",
+      "title": "Address form validation rejects empty input",
+      "preconditions": "App installed (debug build) on emulator-5556; backend on http://10.0.2.2:5000.",
+      "steps": "Profile > Delivery Addresses > Add address > Save address with empty fields.",
+      "expected": "Field errors are shown for recipient name, phone and location fields; nothing saved.",
+      "status": "FAIL",
+      "actual": "AssertionError: Could not find tappable text='Delivery Addresses' contains=None desc=None",
+      "screenshots": [
+        "C:\\Users\\Rinatoh\\OneDrive\\Documents\\ChatGPT\\skin-care\\test-evidence\\debug\\AND-08-failure.png"
+      ],
+      "durationMs": 207743
+    },
+    {
+      "id": "AND-09",
+      "component": "Android app",
+      "feature": "Addresses",
+      "title": "Add first address in the app",
+      "preconditions": "App installed (debug build) on emulator-5556; backend on http://10.0.2.2:5000.",
+      "steps": "Delivery Addresses > Add address > fill label, recipient, phone, region, city, subcity, woreda, specific address > Save address.",
+      "expected": "Address is created (201) and listed as Default; API shows one default address.",
+      "status": "FAIL",
+      "actual": "AssertionError: Could not find tappable text=None contains=None desc='Go back'",
+      "screenshots": [
+        "C:\\Users\\Rinatoh\\OneDrive\\Documents\\ChatGPT\\skin-care\\test-evidence\\debug\\AND-09-failure.png"
+      ],
+      "durationMs": 26847
+    },
+    {
+      "id": "AND-10",
+      "component": "Android app",
+      "feature": "Addresses",
+      "title": "Add second address, set default, edit and delete",
+      "preconditions": "App installed (debug build) on emulator-5556; backend on http://10.0.2.2:5000.",
+      "steps": "Add \"Office FT\"; tap Set as default; Edit first card label to \"Office FT Main\"; Delete second card \"Home FT\" and confirm.",
+      "expected": "Default switches to Office FT, edit persists, deleted address disappears; one default address remains.",
+      "status": "FAIL",
+      "actual": "AssertionError: Could not find tappable text='Add address' contains=None desc=None",
+      "screenshots": [
+        "C:\\Users\\Rinatoh\\OneDrive\\Documents\\ChatGPT\\skin-care\\test-evidence\\debug\\AND-10-failure.png"
+      ],
+      "durationMs": 18754
+    },
+    {
+      "id": "AND-11",
+      "component": "Android app",
+      "feature": "Catalog",
+      "title": "Browse category and open product details",
+      "preconditions": "App installed (debug build) on emulator-5556; backend on http://10.0.2.2:5000.",
+      "steps": "Categories > tap test category > tap product.",
+      "expected": "Product list shows the test product; details show price 120 ETB, stock text and Add to bag.",
+      "status": "FAIL",
+      "actual": "AssertionError: Could not find tappable text=None contains=None desc='Go back'",
+      "screenshots": [
+        "C:\\Users\\Rinatoh\\OneDrive\\Documents\\ChatGPT\\skin-care\\test-evidence\\debug\\AND-11-failure.png"
+      ],
+      "durationMs": 21603
+    },
+    {
+      "id": "AND-12",
+      "component": "Android app",
+      "feature": "Cart",
+      "title": "Add, change quantity and remove items in cart",
+      "preconditions": "App installed (debug build) on emulator-5556; backend on http://10.0.2.2:5000.",
+      "steps": "Product details > Add to bag > Cart > \"+\" > \"\u2212\" > Remove.",
+      "expected": "Cart totals follow server state: 120 \u2192 240 \u2192 120 \u2192 empty.",
+      "status": "FAIL",
+      "actual": "AssertionError: Could not find tappable text='Add to bag' contains=True desc=None",
+      "screenshots": [
+        "C:\\Users\\Rinatoh\\OneDrive\\Documents\\ChatGPT\\skin-care\\test-evidence\\debug\\AND-12-failure.png"
+      ],
+      "durationMs": 18539
+    },
+    {
+      "id": "AND-13",
+      "component": "Android app",
+      "feature": "Checkout",
+      "title": "Checkout validation and order placement",
+      "preconditions": "App installed (debug build) on emulator-5556; backend on http://10.0.2.2:5000.",
+      "steps": "Add product; Cart > Proceed to checkout; clear recipient name > Place order; refill name > Place order.",
+      "expected": "Validation blocks an empty recipient; valid order is created once with server totals (120 + 100 = 220) and opens Order details.",
+      "status": "FAIL",
+      "actual": "AssertionError: Bottom tab not found: Categories",
+      "screenshots": [
+        "C:\\Users\\Rinatoh\\OneDrive\\Documents\\ChatGPT\\skin-care\\test-evidence\\debug\\AND-13-failure.png"
+      ],
+      "durationMs": 20004
+    },
+    {
+      "id": "AND-14",
+      "component": "Android app",
+      "feature": "Orders",
+      "title": "Cancel an unpaid order in the app",
+      "preconditions": "App installed (debug build) on emulator-5556; backend on http://10.0.2.2:5000.",
+      "steps": "Order details > Cancel order > confirm.",
+      "expected": "Order becomes Cancelled, reserved stock is restored once, and the app shows Cancelled.",
+      "status": "FAIL",
+      "actual": "KeyError: 'token'",
+      "screenshots": [
+        "C:\\Users\\Rinatoh\\OneDrive\\Documents\\ChatGPT\\skin-care\\test-evidence\\debug\\AND-14-failure.png"
+      ],
+      "durationMs": 4957
+    },
+    {
+      "id": "AND-15",
+      "component": "Android app",
+      "feature": "Payments (simulated)",
+      "title": "Simulated payment failure, retry and success",
+      "preconditions": "App installed (debug build) on emulator-5556; backend on http://10.0.2.2:5000.",
+      "steps": "New order > Pay for this order > Continue to simulated payment > Simulate failed payment > Try again > Continue > Simulate successful payment > View order.",
+      "expected": "Failure leaves order pending; retry succeeds; order becomes Confirmed + Paid; no duplicate order is created; only one paid payment exists.",
+      "status": "FAIL",
+      "actual": "KeyError: 'token'",
+      "screenshots": [
+        "C:\\Users\\Rinatoh\\OneDrive\\Documents\\ChatGPT\\skin-care\\test-evidence\\debug\\AND-15-failure.png"
+      ],
+      "durationMs": 2970
+    },
+    {
+      "id": "AND-16",
+      "component": "Android app",
+      "feature": "Payments (bank transfer)",
+      "title": "Bank transfer submission with receipt upload",
+      "preconditions": "App installed (debug build) on emulator-5556; backend on http://10.0.2.2:5000.",
+      "steps": "New order > Pay for this order > select bank > Transfer reference > Choose receipt image (system picker) > Submit bank transfer.",
+      "expected": "Payment is recorded with the order total, receipt uploads successfully, status becomes Under review, order stays pending.",
+      "status": "FAIL",
+      "actual": "AssertionError: Bottom tab not found: Categories",
+      "screenshots": [
+        "C:\\Users\\Rinatoh\\OneDrive\\Documents\\ChatGPT\\skin-care\\test-evidence\\debug\\AND-16-failure.png"
+      ],
+      "durationMs": 17658
+    },
+    {
+      "id": "AND-17",
+      "component": "Android app",
+      "feature": "Payments (bank transfer)",
+      "title": "Second bank transfer order for rejection test",
+      "preconditions": "App installed (debug build) on emulator-5556; backend on http://10.0.2.2:5000.",
+      "steps": "Create another order and submit bank transfer with receipt.",
+      "expected": "Payment under review with receipt; order pending (used for admin rejection test).",
+      "status": "FAIL",
+      "actual": "AssertionError: Bottom tab not found: Categories",
+      "screenshots": [
+        "C:\\Users\\Rinatoh\\OneDrive\\Documents\\ChatGPT\\skin-care\\test-evidence\\debug\\AND-17-failure.png"
+      ],
+      "durationMs": 14810
+    },
+    {
+      "id": "AND-18",
+      "component": "Android app",
+      "feature": "Orders",
+      "title": "Create an unpaid order for the admin cancellation test",
+      "preconditions": "App installed (debug build) on emulator-5556; backend on http://10.0.2.2:5000.",
+      "steps": "Create a new order and stop at Order details without paying.",
+      "expected": "Order is Pending payment with Pay for this order and Cancel order actions.",
+      "status": "FAIL",
+      "actual": "AssertionError: Bottom tab not found: Categories",
+      "screenshots": [
+        "C:\\Users\\Rinatoh\\OneDrive\\Documents\\ChatGPT\\skin-care\\test-evidence\\debug\\AND-18-failure.png"
+      ],
+      "durationMs": 13313
+    }
+  ]
+}

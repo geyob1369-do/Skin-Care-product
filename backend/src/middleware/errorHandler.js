@@ -32,7 +32,9 @@ export function errorHandler(err, req, res, next) {
   }
 
   const status = Number.isInteger(err?.status) ? err.status : 500;
-  const isServerError = status >= 500;
+  // Unexpected server failures keep the generic message and are logged.
+  // Deliberate application errors (createHttpError) keep their safe message.
+  const isServerError = status >= 500 && err?.isHttpError !== true;
 
   if (isServerError) {
     console.error(err);
@@ -42,6 +44,9 @@ export function errorHandler(err, req, res, next) {
     error: {
       status,
       message: isServerError ? 'Internal server error.' : err.message,
+      ...(!isServerError && typeof err?.code === 'string' && /^[A-Z][A-Z0-9_]{2,60}$/.test(err.code)
+        ? { code: err.code }
+        : {}),
     },
   });
 }

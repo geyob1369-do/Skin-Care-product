@@ -150,6 +150,7 @@ fun OrderDetailsScreen(
                         )
                 val needsReceipt = latestPayment?.needsReceipt == true
                 val underReview = latestPayment?.isUnderReview == true
+                val chapaPending = latestPayment?.isChapaPending == true
                 ScreenFrame {
                     BackButton(onBack)
                     ScreenHeader(
@@ -194,11 +195,11 @@ fun OrderDetailsScreen(
                             )
                         }
                         Text(
-                            text = "Choose simulated online payment (academic demo) or manual bank transfer with receipt upload.",
+                            text = "Pay with Chapa (test mode), simulated online payment (academic demo) or manual bank transfer with receipt upload.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                    } else if (needsReceipt || underReview) {
+                    } else if (needsReceipt || underReview || chapaPending) {
                         OutlinedButton(
                             onClick = onPayOrder,
                             modifier = Modifier.fillMaxWidth(),
@@ -209,10 +210,10 @@ fun OrderDetailsScreen(
                             ),
                         ) {
                             Text(
-                                text = if (needsReceipt) {
-                                    "Upload transfer receipt"
-                                } else {
-                                    "View payment status"
+                                text = when {
+                                    needsReceipt -> "Upload transfer receipt"
+                                    chapaPending -> "Continue Chapa payment"
+                                    else -> "View payment status"
                                 },
                             )
                         }

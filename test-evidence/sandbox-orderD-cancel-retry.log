@@ -1,0 +1,6 @@
+Order D created: id=375 ref=LS-20261228-E7F1E944 total=2080
+Attempt 1 started: payment=292 ref=TEST5b3973c7c3b87879e0c345944c8c21ef url=https://checkout.chapa.global/test/payment/hosted/TEST5b3973c7c3b87879e0c345944c8c21ef
+Attempt 1 cancelled: HTTP 200 status=failed message="Payment attempt cancelled. You can start a new payment." providerStatus=cancelled_by_customer
+After cancel: order status=pending payment status=failed
+Attempt 2 (retry) started: payment=293 ref=TEST2e8ede6f47162a4f9a450fa20d2ffb83 url=https://checkout.chapa.global/test/payment/hosted/TEST2e8ede6f47162a4f9a450fa20d2ffb83
+Context saved: C:\Users\Rinatoh\OneDrive\Documents\ChatGPT\skin-care\test-evidence\sandbox-orderD.json

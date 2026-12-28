@@ -1,0 +1,76 @@
+{
+  "checks": [
+    {
+      "name": "Active demo bank accounts are listed",
+      "passed": true,
+      "detail": "2 active account(s)"
+    },
+    {
+      "name": "Bank transfer submitted (submitted, amount from order)",
+      "passed": true,
+      "detail": "payment=297 status=submitted amount=2080 ETB bank=Commercial Bank of Ethiopia (DEMO) ref=SB-BANK-1798487817264"
+    },
+    {
+      "name": "Bank transfer receipt upload works (under_review, hasReceipt)",
+      "passed": true,
+      "detail": "status=under_review hasReceipt=true"
+    },
+    {
+      "name": "Admin approval marks bank transfer paid",
+      "passed": true,
+      "detail": "HTTP 200 status=paid"
+    },
+    {
+      "name": "Order confirmed after bank transfer approval",
+      "passed": true,
+      "detail": "order=confirmed"
+    },
+    {
+      "name": "Simulated payment starts pending with SIMULATED notice",
+      "passed": true,
+      "detail": "payment=298 notice=\"SIMULATED PAYMENT — academic demonstration only. No real money is transferred.\""
+    },
+    {
+      "name": "Simulated failure marks payment failed and order stays pending",
+      "passed": true,
+      "detail": "outcome=failed payment=failed order=pending"
+    },
+    {
+      "name": "Simulated retry starts a new pending payment",
+      "passed": true,
+      "detail": "new payment=299"
+    },
+    {
+      "name": "Simulated success marks payment paid and order confirmed",
+      "passed": true,
+      "detail": "outcome=paid payment=paid order=confirmed gatewayRef=SIMTX-13969CB6C672"
+    },
+    {
+      "name": "Simulated payment remains clearly separate from Chapa",
+      "passed": true,
+      "detail": "provider=simulated simulated=true"
+    }
+  ],
+  "startedAt": "2026-12-28T19:56:54.727Z",
+  "bankTransfer": {
+    "orderId": 378,
+    "orderReference": "LS-20261228-CA5B6AF9",
+    "paymentId": 297,
+    "transactionReference": "SB-BANK-1798487817264",
+    "bankName": "Commercial Bank of Ethiopia (DEMO)",
+    "paymentStatus": "paid",
+    "orderStatus": "confirmed"
+  },
+  "simulated": {
+    "orderId": 379,
+    "orderReference": "LS-20261228-F14B4F54",
+    "failedPaymentId": 298,
+    "retryPaymentId": 299,
+    "finalPaymentStatus": "paid",
+    "orderStatus": "confirmed",
+    "gatewayReference": "SIMTX-13969CB6C672"
+  },
+  "total": 10,
+  "passed": 10,
+  "finishedAt": "2026-12-28T19:56:57.624Z"
+}

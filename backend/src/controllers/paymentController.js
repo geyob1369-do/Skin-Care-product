@@ -7,6 +7,7 @@ import {
   requireObjectBody,
 } from '../utils/validation.js';
 import {
+  cancelPendingChapaAttempt,
   getPaymentForCustomer,
   getReceiptFile,
   initOnlinePayment,
@@ -15,7 +16,9 @@ import {
   processPaymentWebhook,
   submitBankTransfer,
   uploadReceipt,
+  verifyChapaPaymentForCustomer,
 } from '../services/paymentService.js';
+import { getPaymentProviderByName } from '../services/gateway/index.js';
 import {
   completeSimulatedPayment,
   initiateSimulatedPayment,
@@ -48,9 +51,70 @@ export async function submitBankTransferHandler(req, res) {
 export async function initOnlinePaymentHandler(req, res) {
   const body = requireObjectBody(req.body);
   const orderId = requireInteger(body.orderId, 'orderId');
-  // amount and currency are never read from the request body.
-  const result = await initOnlinePayment(req.customer.id, orderId);
+  // amount and currency are never read from the request body. Only an
+  // optional list of preferred payment method slugs is accepted.
+  const preferredPaymentMethods = body.preferredPaymentMethods;
+  const result = await initOnlinePayment(req.customer.id, orderId, {
+    preferredPaymentMethods,
+  });
   res.status(201).json(result);
+}
+
+// Chapa hosted checkout (test mode). Enabled payment methods come from the
+// merchant's Chapa account (GET /v2/payments/methods) and are filtered to
+// methods that can process ETB payments.
+export async function getChapaMethodsHandler(req, res) {
+  const provider = getPaymentProviderByName('chapa');
+  if (!provider || !provider.isConfigured()) {
+    return res.status(200).json({
+      provider: 'chapa',
+      configured: false,
+      mode: 'test',
+      methods: [],
+    });
+  }
+  let methods;
+  try {
+    methods = await provider.fetchEnabledPaymentMethods();
+  } catch (err) {
+    console.error(`Chapa payment methods could not be loaded (${err?.code || 'unknown'}).`);
+    throw createHttpError(502, 'Could not load Chapa payment methods. Please try again.');
+  }
+  return res.status(200).json({
+    provider: 'chapa',
+    configured: true,
+    mode: 'test',
+    currency: 'ETB',
+    methods: methods.map((method) => ({
+      slug: method.slug,
+      name: method.name,
+      logo: method.logo,
+      isMobileMoney: method.isMobileMoney,
+      minAmount: method.minAmountCents === null ? null : method.minAmountCents / 100,
+      maxAmount: method.maxAmountCents === null ? null : method.maxAmountCents / 100,
+    })),
+  });
+}
+
+// Customer return flow: asks the server to verify the Chapa payment with
+// Chapa. The payment becomes paid only when Chapa confirms amount, currency
+// and reference. The app calls this after returning from the browser.
+export async function verifyChapaPaymentHandler(req, res) {
+  const paymentId = parseId(req.params.paymentId, 'payment id');
+  const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {};
+  if (Object.keys(body).length > 0) {
+    throw createHttpError(400, 'This endpoint does not accept a request body. Payment status is always verified with Chapa.');
+  }
+  const result = await verifyChapaPaymentForCustomer(req.customer.id, paymentId);
+  res.status(200).json(result);
+}
+
+// Customer cancels a pending Chapa attempt (for example after closing the
+// browser) so a new attempt can be started for the same order.
+export async function cancelChapaPaymentHandler(req, res) {
+  const paymentId = parseId(req.params.paymentId, 'payment id');
+  const result = await cancelPendingChapaAttempt(req.customer.id, paymentId);
+  res.status(200).json(result);
 }
 
 // SIMULATED PAYMENT (academic demonstration only). These endpoints never

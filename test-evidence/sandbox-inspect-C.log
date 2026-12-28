@@ -1,0 +1,55 @@
+{
+  "url": "https://checkout.chapa.global/test/payment/hosted/TESTb00afeab90491f3fad9b535df870bc3d",
+  "title": "Chapa Checkout",
+  "text": "Select your payment method here\n\nTest Bank Payment\n\nOrder #374\nEn\nአማ\nOro\nትግ\nAf Somali\n\nLuma Skin Care payment for order #374 (ETB, test mode)\n\nTest Mode\n\nNo actual money is used in the test mode. Only our test cards and bank accounts can be used.\n\nTesting phone number\nPhone Number *\nPay using Test Mode\nSecured By Chapa",
+  "inputs": [
+    {
+      "tag": "BUTTON",
+      "type": "submit",
+      "name": null,
+      "id": null,
+      "placeholder": null,
+      "text": null,
+      "aria": null,
+      "disabled": false
+    },
+    {
+      "tag": "SELECT",
+      "type": "select-one",
+      "name": null,
+      "id": null,
+      "placeholder": null,
+      "text": "En\nአማ\nOro\nትግ\nAf Somali",
+      "aria": null,
+      "disabled": false
+    },
+    {
+      "tag": "INPUT",
+      "type": "text",
+      "name": null,
+      "id": null,
+      "placeholder": "Testing phone number ",
+      "text": null,
+      "aria": null,
+      "disabled": false
+    },
+    {
+      "tag": "BUTTON",
+      "type": "submit",
+      "name": null,
+      "id": null,
+      "placeholder": null,
+      "text": "Pay using Test Mode",
+      "aria": null,
+      "disabled": false
+    }
+  ],
+  "iframes": [],
+  "links": [
+    {
+      "text": "Testing phone number",
+      "href": "https://docs.chapa.global/docs/v2/testing/testing-mobile"
+    }
+  ]
+}
+SCREENSHOT screenshots/functional-testing/sandbox/orderC-checkout.png

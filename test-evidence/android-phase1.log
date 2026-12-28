@@ -1,0 +1,39 @@
+FAIL AND-01 Guest home loads catalog from backend
+      AssertionError: App home screen did not load in time
+FAIL AND-02 Registration form validation errors
+      AssertionError: Bottom tab not found: Profile
+FAIL AND-03 Register a new account in the app
+      AssertionError: Field label not found: 'Confirm password'
+FAIL AND-04 Logout and protected screen gating
+      AssertionError: Could not find tappable text='Logout' contains=None desc=None
+FAIL AND-05 Invalid login shows an error
+      AssertionError: Bottom tab not found: Profile
+FAIL AND-06 Login works and new account shows empty states
+      AssertionError: Field label not found: 'Password'
+FAIL AND-07 Edit profile saves name and phone
+      AssertionError: profile not visible
+FAIL AND-08 Address form validation rejects empty input
+      AssertionError: Could not find tappable text='Delivery Addresses' contains=None desc=None
+FAIL AND-09 Add first address in the app
+      AssertionError: Could not find tappable text=None contains=None desc='Go back'
+FAIL AND-10 Add second address, set default, edit and delete
+      AssertionError: Could not find tappable text='Add address' contains=None desc=None
+FAIL AND-11 Browse category and open product details
+      AssertionError: Could not find tappable text=None contains=None desc='Go back'
+FAIL AND-12 Add, change quantity and remove items in cart
+      AssertionError: Could not find tappable text='Add to bag' contains=True desc=None
+FAIL AND-13 Checkout validation and order placement
+      AssertionError: Bottom tab not found: Categories
+FAIL AND-14 Cancel an unpaid order in the app
+      KeyError: 'token'
+FAIL AND-15 Simulated payment failure, retry and success
+      KeyError: 'token'
+FAIL AND-16 Bank transfer submission with receipt upload
+      AssertionError: Bottom tab not found: Categories
+FAIL AND-17 Second bank transfer order for rejection test
+      AssertionError: Bottom tab not found: Categories
+FAIL AND-18 Create an unpaid order for the admin cancellation test
+      AssertionError: Bottom tab not found: Categories
+Context saved: C:\Users\Rinatoh\OneDrive\Documents\ChatGPT\skin-care\test-evidence\android-context.json
+Phase 1 complete. Run tests/functional/admin_ui_test.mjs next, then phase 2.
+Android UI phase 1: 0 passed, 18 failed.

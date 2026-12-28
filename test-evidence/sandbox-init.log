@@ -1,0 +1,6 @@
+Existing test customer logged in: id=195 email=sandbox.buyer.1798486023018@example.test
+Reusing existing pending order: id=344 ref=LS-20261228-A653C726
+Chapa checkout initialized: payment=255 providerRef=TEST1ce9088967f48b869992901769406d0e
+checkout_url=https://checkout.chapa.global/test/payment/hosted/TEST1ce9088967f48b869992901769406d0e
+mode=test provider=chapa expiresAt=2026-12-29T19:35:28.672Z
+Context saved: C:\Users\Rinatoh\OneDrive\Documents\ChatGPT\skin-care\test-evidence\sandbox-context.json

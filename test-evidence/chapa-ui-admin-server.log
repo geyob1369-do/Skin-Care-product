@@ -1,0 +1,2 @@
+Luma Skin Care admin dashboard: http://127.0.0.1:5500
+API proxy target: http://127.0.0.1:5000 (requests to /api are forwarded)

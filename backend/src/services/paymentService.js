@@ -34,6 +34,12 @@ const PAYMENT_SELECT_COLUMNS = `
   transaction_reference,
   gateway_transaction_id,
   provider,
+  provider_reference,
+  provider_mode,
+  provider_payment_method,
+  provider_status,
+  checkout_expires_at,
+  idempotency_key,
   bank_name,
   (receipt_storage_key IS NOT NULL) AS has_receipt,
   receipt_uploaded_at,
@@ -55,7 +61,13 @@ function formatPayment(row) {
     transactionReference: row.transaction_reference ?? null,
     gatewayTransactionId: row.gateway_transaction_id ?? null,
     provider: row.provider ?? null,
+    providerReference: row.provider_reference ?? null,
+    providerMode: row.provider_mode ?? null,
+    providerPaymentMethod: row.provider_payment_method ?? null,
+    providerStatus: row.provider_status ?? null,
+    checkoutExpiresAt: row.checkout_expires_at ?? null,
     simulated: row.provider === 'simulated',
+    chapa: row.provider === 'chapa',
     bankName: row.bank_name ?? null,
     hasReceipt: Boolean(row.has_receipt),
     receiptUploadedAt: row.receipt_uploaded_at ?? null,
@@ -490,10 +502,59 @@ export async function submitBankTransfer(
   }
 }
 
-export async function initOnlinePayment(customerId, orderId) {
+// ---------------------------------------------------------------------------
+// Online gateway payments (Chapa hosted checkout, test mode).
+//
+// The payable amount always comes from orders.total_amount. Each attempt gets
+// a unique merchant reference and a stable Idempotency-Key. The Chapa
+// reference and checkout details returned by initialization are stored on the
+// payment row. A payment becomes 'paid' only after server-to-server
+// verification with Chapa (verify endpoint) matches amount, currency and
+// reference. A customer returning from checkout never marks an order paid.
+// ---------------------------------------------------------------------------
+
+export async function initOnlinePayment(customerId, orderId, options = {}) {
   const provider = getActivePaymentProvider();
   if (!provider) {
     throw createHttpError(503, 'Online payment is not configured.');
+  }
+
+  // Optional customer preference from the enabled Chapa payment methods.
+  let preferredMethods = [];
+  const rawPreferred = options.preferredPaymentMethods;
+  if (rawPreferred !== undefined && rawPreferred !== null) {
+    if (!Array.isArray(rawPreferred) || rawPreferred.some((slug) => typeof slug !== 'string')) {
+      throw createHttpError(
+        400,
+        'preferredPaymentMethods must be an array of payment method slugs.'
+      );
+    }
+    preferredMethods = [
+      ...new Set(
+        rawPreferred
+          .map((slug) => slug.trim().toLowerCase())
+          .filter((slug) => slug.length > 0)
+      ),
+    ];
+    if (preferredMethods.length > 10) {
+      throw createHttpError(400, 'Too many preferred payment methods.');
+    }
+    if (preferredMethods.length > 0) {
+      if (provider.name !== 'chapa') {
+        throw createHttpError(400, 'Payment method selection is not supported for this provider.');
+      }
+      let enabled;
+      try {
+        enabled = await provider.fetchEnabledPaymentMethods();
+      } catch (err) {
+        console.error(`Chapa payment methods could not be loaded (${err?.code || 'unknown'}).`);
+        throw createHttpError(502, 'Could not load Chapa payment methods. Please try again.');
+      }
+      const allowed = new Set(enabled.map((method) => method.slug));
+      if (preferredMethods.some((slug) => !allowed.has(slug))) {
+        throw createHttpError(400, 'Selected payment method is not available.');
+      }
+    }
   }
 
   const client = await pool.connect();
@@ -520,19 +581,40 @@ export async function initOnlinePayment(customerId, orderId) {
     }
 
     const existing = await client.query(
-      `SELECT id, status
+      `SELECT id, status, payment_method, provider, checkout_expires_at,
+              (checkout_expires_at IS NOT NULL AND checkout_expires_at <= NOW()) AS expired
        FROM payments
        WHERE order_id = $1 AND status IN ('pending', 'submitted', 'under_review', 'paid')
        LIMIT 1`,
       [orderId]
     );
     if (existing.rows.length > 0) {
-      throw createHttpError(
-        409,
-        existing.rows[0].status === 'paid'
-          ? 'Order has already been paid.'
-          : 'An active payment already exists for this order.'
-      );
+      const active = existing.rows[0];
+      const expiredChapaCheckout =
+        provider.name === 'chapa' &&
+        active.payment_method === 'online_gateway' &&
+        active.provider === 'chapa' &&
+        active.status === 'pending' &&
+        active.expired === true;
+      if (expiredChapaCheckout) {
+        // The old hosted checkout can no longer be paid. Close it safely and
+        // create a fresh attempt below.
+        await client.query(
+          `UPDATE payments
+           SET status = 'failed',
+               provider_status = 'expired',
+               status_message = 'The previous Chapa checkout expired. Start a new payment.'
+           WHERE id = $1 AND status = 'pending'`,
+          [active.id]
+        );
+      } else {
+        throw createHttpError(
+          409,
+          active.status === 'paid'
+            ? 'Order has already been paid.'
+            : 'An active payment already exists for this order.'
+        );
+      }
     }
 
     const customerResult = await client.query(
@@ -542,6 +624,9 @@ export async function initOnlinePayment(customerId, orderId) {
 
     // Merchant reference: unique, maximum 20 characters (Chapa v2 limit).
     const transactionReference = `LS${crypto.randomBytes(8).toString('hex')}`;
+    // One idempotency key per payment attempt.
+    const idempotencyKey = `${provider.name}-${transactionReference}`;
+    const providerMode = typeof provider.getMode === 'function' ? provider.getMode() : null;
 
     const insertResult = await client.query(
       `INSERT INTO payments (
@@ -552,11 +637,21 @@ export async function initOnlinePayment(customerId, orderId) {
          amount,
          currency,
          transaction_reference,
-         provider
+         provider,
+         provider_mode,
+         idempotency_key
        )
-       VALUES ($1, $2, 'online_gateway', 'pending', $3, 'ETB', $4, $5)
+       VALUES ($1, $2, 'online_gateway', 'pending', $3, 'ETB', $4, $5, $6, $7)
        RETURNING ${PAYMENT_SELECT_COLUMNS}`,
-      [orderId, customerId, order.total_amount, transactionReference, provider.name]
+      [
+        orderId,
+        customerId,
+        order.total_amount,
+        transactionReference,
+        provider.name,
+        providerMode,
+        idempotencyKey,
+      ]
     );
     paymentRow = insertResult.rows[0];
 
@@ -590,14 +685,36 @@ export async function initOnlinePayment(customerId, orderId) {
         amount: paymentRow.amount,
         currency: paymentRow.currency,
         transaction_reference: paymentRow.transaction_reference,
+        idempotency_key: paymentRow.idempotency_key,
       },
       order: orderInfo,
       customer: customerInfo,
+      preferredPaymentMethods: preferredMethods,
     });
 
+    const expiresAt =
+      initialized.expiresAt && !Number.isNaN(Date.parse(initialized.expiresAt))
+        ? new Date(initialized.expiresAt)
+        : null;
+    const updated = await pool.query(
+      `UPDATE payments
+       SET provider_reference = $2,
+           provider_checkout_url = $3,
+           checkout_expires_at = $4,
+           provider_status = 'initialized'
+       WHERE id = $1
+       RETURNING ${PAYMENT_SELECT_COLUMNS}`,
+      [paymentRow.id, initialized.providerReference ?? null, initialized.checkoutUrl, expiresAt]
+    );
+    const payment = updated.rows.length > 0 ? updated.rows[0] : paymentRow;
+
     return {
-      payment: formatPayment(paymentRow),
+      payment: formatPayment(payment),
       checkoutUrl: initialized.checkoutUrl,
+      provider: provider.name,
+      providerReference: initialized.providerReference ?? null,
+      mode: initialized.mode ?? (typeof provider.getMode === 'function' ? provider.getMode() : null),
+      expiresAt: expiresAt ? expiresAt.toISOString() : null,
     };
   } catch (err) {
     console.error(
@@ -614,6 +731,357 @@ export async function initOnlinePayment(customerId, orderId) {
       .catch(() => {});
     throw createHttpError(502, 'Could not initialize online payment. Please try again.');
   }
+}
+
+// Chapa v2 reports the total the customer paid in verification. When the
+// customer pays Chapa's processing fee, that total is the order amount plus
+// service_fee (confirmed in the real test checkout receipt: Sub Total 2,080.00
+// + Charge 52.00 = Total 2,132.00 ETB, verify amount 213200, service_fee 5200).
+// Accept the exact order amount or order amount + the reported service fee.
+// Any other amount (including any underpayment) is a mismatch.
+function chapaAmountMatches(expectedCents, value) {
+  const amountCents = value?.amountCents;
+  if (!Number.isSafeInteger(amountCents)) {
+    return false;
+  }
+  if (amountCents === expectedCents) {
+    return true;
+  }
+  const serviceFeeCents = value?.serviceFeeCents;
+  return (
+    Number.isSafeInteger(serviceFeeCents) &&
+    serviceFeeCents > 0 &&
+    amountCents === expectedCents + serviceFeeCents
+  );
+}
+
+const CHAPA_STATE_MESSAGES = {
+  failed: 'Chapa reports the payment failed. You can try again.',
+  cancelled: 'Chapa reports the payment was cancelled. You can try again.',
+  incomplete: 'Chapa checkout was not completed. You can try again.',
+  blocked: 'Chapa blocked this payment. Please contact support.',
+};
+
+const CHAPA_PAYMENT_COLUMNS = `
+  id,
+  order_id,
+  customer_id,
+  payment_method,
+  status,
+  amount::text AS amount,
+  currency,
+  transaction_reference,
+  gateway_transaction_id,
+  provider,
+  provider_reference,
+  provider_mode,
+  provider_status,
+  provider_payment_method,
+  provider_service_fee_cents,
+  checkout_expires_at,
+  status_message,
+  bank_name,
+  (receipt_storage_key IS NOT NULL) AS has_receipt,
+  receipt_uploaded_at,
+  rejection_reason,
+  created_at,
+  updated_at,
+  verified_at
+`;
+
+async function getPaymentForSync(paymentId) {
+  const result = await pool.query(
+    `SELECT ${CHAPA_PAYMENT_COLUMNS} FROM payments WHERE id = $1`,
+    [paymentId]
+  );
+  return result.rows.length === 0 ? null : result.rows[0];
+}
+
+async function recordProviderVerificationMismatch(payment, issueType, details, verification) {
+  await pool.query(
+    `UPDATE payments
+     SET provider_status = COALESCE($2, provider_status),
+         provider_payment_method = COALESCE($3, provider_payment_method),
+         provider_service_fee_cents = COALESCE($4, provider_service_fee_cents),
+         status = CASE WHEN status IN ('pending', 'failed', 'under_review') THEN 'under_review' ELSE status END,
+         status_message = CASE
+           WHEN status <> 'paid' THEN 'Chapa verification did not match this payment. It needs administrative review.'
+           ELSE status_message
+         END
+     WHERE id = $1`,
+    [
+      payment.id,
+      verification?.rawStatus ?? null,
+      verification?.paymentMethod ?? null,
+      verification?.serviceFeeCents ?? null,
+    ]
+  );
+  await recordReconciliationIssue({
+    paymentId: payment.id,
+    orderId: payment.order_id,
+    issueType,
+    details,
+    gatewayTransactionId:
+      issueType === 'gateway_reference_conflict' ? verification?.gatewayTransactionId ?? null : null,
+  });
+  return {
+    outcome: 'reconciliation_required',
+    issueType,
+    paymentId: payment.id,
+    orderId: payment.order_id,
+  };
+}
+
+// Applies a server-to-server Chapa verification result to a payment.
+async function applyChapaVerification(payment, verification, { trigger = 'verify' } = {}) {
+  const expectedCents = decimalToCents(payment.amount);
+
+  if (
+    verification.merchantReference &&
+    verification.merchantReference !== payment.transaction_reference
+  ) {
+    return recordProviderVerificationMismatch(
+      payment,
+      'verification_reference_mismatch',
+      { expected: payment.transaction_reference, verified: verification.merchantReference, trigger },
+      verification
+    );
+  }
+  if (!verification.currency || verification.currency !== payment.currency || verification.currency !== 'ETB') {
+    return recordProviderVerificationMismatch(
+      payment,
+      'verification_currency_mismatch',
+      { expected: payment.currency, verified: verification.currency, trigger },
+      verification
+    );
+  }
+  if (!chapaAmountMatches(expectedCents, verification)) {
+    return recordProviderVerificationMismatch(
+      payment,
+      'verification_amount_mismatch',
+      {
+        expectedCents,
+        verifiedCents: verification.amountCents,
+        serviceFeeCents: verification.serviceFeeCents ?? null,
+        trigger,
+      },
+      verification
+    );
+  }
+
+  if (verification.state === 'paid') {
+    // Store provider evidence, then confirm through the shared atomic path.
+    // A duplicate gateway reference on another payment is detected there and
+    // recorded as a reconciliation issue instead of double-confirming.
+    await pool.query(
+      `UPDATE payments
+       SET provider_status = 'success',
+           provider_payment_method = COALESCE($2, provider_payment_method),
+           provider_service_fee_cents = COALESCE($3, provider_service_fee_cents),
+           provider_reference = COALESCE(provider_reference, $5),
+           gateway_transaction_id = COALESCE(gateway_transaction_id, $4)
+       WHERE id = $1`,
+      [
+        payment.id,
+        verification.paymentMethod ?? null,
+        verification.serviceFeeCents ?? null,
+        verification.gatewayTransactionId ?? null,
+        verification.gatewayTransactionId ?? null,
+      ]
+    );
+    const confirmation = await confirmPaymentAndOrder(payment.id, {
+      gatewayTransactionId: verification.gatewayTransactionId ?? null,
+    });
+    return { ...confirmation, paymentId: payment.id };
+  }
+
+  if (['failed', 'cancelled', 'incomplete', 'blocked'].includes(verification.state)) {
+    const message = CHAPA_STATE_MESSAGES[verification.state] || 'Chapa reports the payment failed.';
+    const updated = await pool.query(
+      `UPDATE payments
+       SET status = 'failed',
+           provider_status = COALESCE($2, provider_status),
+           provider_payment_method = COALESCE($3, provider_payment_method),
+           provider_service_fee_cents = COALESCE($4, provider_service_fee_cents),
+           status_message = $5
+       WHERE id = $1 AND status IN ('pending', 'under_review')
+       RETURNING id`,
+      [
+        payment.id,
+        verification.rawStatus ?? verification.state,
+        verification.paymentMethod ?? null,
+        verification.serviceFeeCents ?? null,
+        message,
+      ]
+    );
+    if (updated.rows.length === 0) {
+      return { outcome: 'ignored', paymentId: payment.id, orderId: payment.order_id };
+    }
+    return {
+      outcome: verification.state === 'cancelled' ? 'cancelled' : 'failed',
+      reason: message,
+      paymentId: payment.id,
+      orderId: payment.order_id,
+    };
+  }
+
+  // Pending / auth needed / unknown non-final states: keep the payment pending.
+  await pool.query(
+    `UPDATE payments
+     SET provider_status = COALESCE($2, provider_status),
+         provider_payment_method = COALESCE($3, provider_payment_method),
+         provider_service_fee_cents = COALESCE($4, provider_service_fee_cents),
+         status_message = CASE WHEN status = 'pending' THEN 'Waiting for Chapa payment confirmation.' ELSE status_message END
+     WHERE id = $1`,
+    [
+      payment.id,
+      verification.rawStatus ?? 'pending',
+      verification.paymentMethod ?? null,
+      verification.serviceFeeCents ?? null,
+    ]
+  );
+  return { outcome: 'pending', paymentId: payment.id, orderId: payment.order_id };
+}
+
+async function runChapaVerification(payment, { trigger }) {
+  const provider = getPaymentProviderByName('chapa');
+  if (!provider || !provider.isConfigured()) {
+    throw createHttpError(503, 'Chapa payment verification is not configured.');
+  }
+  if (payment.provider_mode && payment.provider_mode !== 'test') {
+    throw createHttpError(409, 'Only Chapa test-mode payments can be verified by this server.');
+  }
+  if (payment.status === 'paid') {
+    return { outcome: 'already_processed', paymentId: payment.id, orderId: payment.order_id };
+  }
+  if (!['pending', 'under_review'].includes(payment.status)) {
+    return {
+      outcome: 'not_pending',
+      status: payment.status,
+      paymentId: payment.id,
+      orderId: payment.order_id,
+    };
+  }
+
+  let verification;
+  try {
+    verification = await provider.verifyPayment({
+      transactionReference: payment.transaction_reference,
+      providerReference: payment.provider_reference,
+    });
+  } catch (err) {
+    console.error(`Chapa verification failed (${err?.code || 'unknown'}).`);
+    throw createHttpError(502, 'Could not verify the payment with Chapa. Please try again.');
+  }
+  return applyChapaVerification(payment, verification, { trigger });
+}
+
+/** Customer return flow: verify the owner's Chapa payment with Chapa. */
+export async function verifyChapaPaymentForCustomer(customerId, paymentId) {
+  const owned = await pool.query(
+    'SELECT id FROM payments WHERE id = $1 AND customer_id = $2',
+    [paymentId, customerId]
+  );
+  if (owned.rows.length === 0) {
+    throw createHttpError(404, 'Payment not found.');
+  }
+  const payment = await getPaymentForSync(paymentId);
+  if (payment.payment_method !== 'online_gateway' || payment.provider !== 'chapa') {
+    throw createHttpError(409, 'This payment is not a Chapa payment.');
+  }
+
+  const result = await runChapaVerification(payment, { trigger: 'customer_return' });
+  const fresh = await getPaymentForSync(paymentId);
+  const orderResult = await pool.query(
+    'SELECT id, order_reference, status FROM orders WHERE id = $1',
+    [payment.order_id]
+  );
+  const orderRow = orderResult.rows[0];
+  return {
+    outcome: result.outcome,
+    ...(result.issueType ? { issueType: result.issueType } : {}),
+    ...(result.reason ? { reason: result.reason } : {}),
+    payment: formatPayment(fresh),
+    order: {
+      id: orderRow.id,
+      orderReference: orderRow.order_reference,
+      status: orderRow.status,
+    },
+  };
+}
+
+/** Customer cancels a pending Chapa attempt so a new attempt can start. */
+export async function cancelPendingChapaAttempt(customerId, paymentId) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const result = await client.query(
+      `SELECT id, order_id, payment_method, provider, status
+       FROM payments
+       WHERE id = $1 AND customer_id = $2
+       FOR UPDATE`,
+      [paymentId, customerId]
+    );
+    if (result.rows.length === 0) {
+      throw createHttpError(404, 'Payment not found.');
+    }
+    const payment = result.rows[0];
+    if (payment.payment_method !== 'online_gateway' || payment.provider !== 'chapa') {
+      throw createHttpError(409, 'Only a Chapa payment attempt can be cancelled here.');
+    }
+    if (payment.status !== 'pending') {
+      throw createHttpError(409, 'Only a pending Chapa payment attempt can be cancelled.');
+    }
+    await client.query(
+      `UPDATE payments
+       SET status = 'failed',
+           provider_status = 'cancelled_by_customer',
+           status_message = 'Payment attempt cancelled. You can start a new payment.'
+       WHERE id = $1 AND status = 'pending'`,
+      [paymentId]
+    );
+    await client.query('COMMIT');
+    const fresh = await getPaymentForSync(paymentId);
+    return { payment: formatPayment(fresh) };
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+/**
+ * Admin-triggered provider verification. This never marks a Chapa payment
+ * paid without verified provider evidence: it asks Chapa's verify endpoint
+ * and applies the verified result through the same rules as webhooks.
+ */
+export async function verifyChapaPaymentForAdmin(
+  paymentId,
+  adminId,
+  { ipAddress = null } = {}
+) {
+  const payment = await getPaymentForSync(paymentId);
+  if (!payment) {
+    throw createHttpError(404, 'Payment not found.');
+  }
+  if (payment.payment_method !== 'online_gateway' || payment.provider !== 'chapa') {
+    throw createHttpError(409, 'Only Chapa payments can be verified with the provider.');
+  }
+  const result = await runChapaVerification(payment, { trigger: 'admin' });
+  await logAdminAction(pool, {
+    adminId,
+    action: 'payment.chapa_verify',
+    entityType: 'payment',
+    entityId: payment.id,
+    details: {
+      orderId: payment.order_id,
+      outcome: result.outcome,
+      ...(result.issueType ? { issueType: result.issueType } : {}),
+    },
+    ipAddress,
+  });
+  return result;
 }
 
 export async function uploadReceipt(customerId, paymentId, file) {
@@ -822,6 +1290,11 @@ async function handleWebhookEvent(provider, event) {
   if (!event.supported) {
     return { outcome: 'ignored' };
   }
+  // Webhooks carry the provider environment. This server only processes test
+  // mode events for the configured test key.
+  if (provider.name === 'chapa' && event.mode && event.mode !== 'test') {
+    throw new WebhookRejectionError('Webhook environment does not match the configured test mode.');
+  }
   if (!event.merchantReference) {
     throw new WebhookRejectionError('Missing transaction reference.');
   }
@@ -829,7 +1302,7 @@ async function handleWebhookEvent(provider, event) {
   const paymentResult = await pool.query(
     `SELECT id, order_id, customer_id, payment_method, status,
             amount::text AS amount, currency, transaction_reference,
-            gateway_transaction_id, provider
+            gateway_transaction_id, provider, provider_reference
      FROM payments
      WHERE transaction_reference = $1 AND payment_method = 'online_gateway'`,
     [event.merchantReference]
@@ -854,69 +1327,60 @@ async function handleWebhookEvent(provider, event) {
   }
 
   const expectedCents = decimalToCents(payment.amount);
-  if (event.amountCents === null || event.amountCents !== expectedCents) {
+  if (!chapaAmountMatches(expectedCents, event)) {
     throw new WebhookRejectionError(
       'Webhook amount does not match the payment.',
       payment.id
     );
   }
 
-  if (event.kind === 'success') {
-    // Never rely on the webhook or a redirect alone: verify server-to-server.
-    const verification = await provider.verifyPayment({
+  // A confirmed payment is final. Duplicate or late events (including a late
+  // failure after success) are acknowledged without changing state.
+  if (payment.status === 'paid') {
+    return { outcome: 'already_processed', paymentId: payment.id };
+  }
+
+  // Never rely on the webhook body or a redirect alone: always verify
+  // server-to-server before changing payment or order state. This also
+  // resolves out-of-order events (for example a late failure event for a
+  // payment that Chapa now reports as success).
+  let verification;
+  try {
+    verification = await provider.verifyPayment({
       transactionReference: payment.transaction_reference,
+      providerReference: payment.provider_reference,
     });
-
-    if (
-      verification.merchantReference &&
-      verification.merchantReference !== payment.transaction_reference
-    ) {
-      throw new WebhookRejectionError(
-        'Verified transaction reference does not match the payment.',
-        payment.id
-      );
-    }
-    if (verification.currency !== payment.currency) {
-      throw new WebhookRejectionError(
-        'Verified payment currency does not match the payment.',
-        payment.id
-      );
-    }
-    if (verification.amountCents !== expectedCents) {
-      throw new WebhookRejectionError(
-        'Verified payment amount does not match the payment.',
-        payment.id
-      );
-    }
-
-    if (verification.state === 'pending') {
-      return { outcome: 'pending_verification', paymentId: payment.id };
-    }
-    if (verification.state === 'failed') {
-      const failed = await markPaymentFailedIfPending(
-        payment.id,
-        'Gateway verification reported the payment as failed.'
-      );
-      return { outcome: failed ? 'failed' : 'ignored', paymentId: payment.id };
-    }
-    if (verification.state === 'paid') {
-      const gatewayTransactionId =
-        verification.gatewayTransactionId || event.gatewayReference || null;
-      const confirmation = await runConfirmation(payment.id, { gatewayTransactionId });
-      return { ...confirmation, paymentId: payment.id };
-    }
-    throw new WebhookRejectionError('Unsupported verification state.', payment.id);
+  } catch (err) {
+    console.error(`Chapa verification failed during webhook (${err?.code || 'unknown'}).`);
+    throw createHttpError(502, 'Payment verification is temporarily unavailable.');
   }
 
-  if (event.kind === 'failed') {
-    const failed = await markPaymentFailedIfPending(
-      payment.id,
-      'Gateway reported the payment as failed.'
+  if (
+    verification.merchantReference &&
+    verification.merchantReference !== payment.transaction_reference
+  ) {
+    throw new WebhookRejectionError(
+      'Verified transaction reference does not match the payment.',
+      payment.id
     );
-    return { outcome: failed ? 'failed' : 'ignored', paymentId: payment.id };
+  }
+  if (verification.currency !== payment.currency || verification.currency !== 'ETB') {
+    throw new WebhookRejectionError(
+      'Verified payment currency does not match the payment.',
+      payment.id
+    );
+  }
+  if (!chapaAmountMatches(expectedCents, verification)) {
+    throw new WebhookRejectionError(
+      'Verified payment amount does not match the payment.',
+      payment.id
+    );
   }
 
-  return { outcome: 'ignored', paymentId: payment.id };
+  const result = await applyChapaVerification(payment, verification, {
+    trigger: `webhook.${event.kind}`,
+  });
+  return { ...result, paymentId: payment.id };
 }
 
 // ---------------------------------------------------------------------------

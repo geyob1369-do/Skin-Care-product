@@ -1,0 +1,14 @@
+Bank order created: id=378 ref=LS-20261228-CA5B6AF9 total=2080 ETB
+PASS Active demo bank accounts are listed — 2 active account(s)
+PASS Bank transfer submitted (submitted, amount from order) — payment=297 status=submitted amount=2080 ETB bank=Commercial Bank of Ethiopia (DEMO) ref=SB-BANK-1798487817264
+PASS Bank transfer receipt upload works (under_review, hasReceipt) — status=under_review hasReceipt=true
+PASS Admin approval marks bank transfer paid — HTTP 200 status=paid
+PASS Order confirmed after bank transfer approval — order=confirmed
+Simulated order created: id=379 ref=LS-20261228-F14B4F54 total=2080 ETB
+PASS Simulated payment starts pending with SIMULATED notice — payment=298 notice="SIMULATED PAYMENT — academic demonstration only. No real money is transferred."
+PASS Simulated failure marks payment failed and order stays pending — outcome=failed payment=failed order=pending
+PASS Simulated retry starts a new pending payment — new payment=299
+PASS Simulated success marks payment paid and order confirmed — outcome=paid payment=paid order=confirmed gatewayRef=SIMTX-13969CB6C672
+PASS Simulated payment remains clearly separate from Chapa — provider=simulated simulated=true
+
+10/10 checks passed. Results: C:\Users\Rinatoh\OneDrive\Documents\ChatGPT\skin-care\test-evidence\sandbox-bank-simulated-results.json

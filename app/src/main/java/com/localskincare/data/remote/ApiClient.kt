@@ -120,14 +120,19 @@ class ApiClient(
     }
 
     private fun parseError(status: Int, bodyText: String): ApiException {
-        val message = try {
-            ApiJson.decodeFromString(ApiErrorEnvelope.serializer(), bodyText).error.message
+        var message: String? = null
+        var code: String? = null
+        try {
+            val body = ApiJson.decodeFromString(ApiErrorEnvelope.serializer(), bodyText).error
+            message = body.message
+            code = body.code
         } catch (_: Exception) {
-            null
+            // Not a JSON error envelope; use the default message.
         }
         return ApiException(
             status = status,
             message = message?.takeIf { it.isNotBlank() } ?: defaultMessage(status),
+            code = code?.takeIf { it.isNotBlank() },
         )
     }
 

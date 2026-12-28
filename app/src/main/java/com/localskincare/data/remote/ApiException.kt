@@ -4,6 +4,7 @@ package com.localskincare.data.remote
 class ApiException(
     val status: Int,
     override val message: String,
+    val code: String? = null,
 ) : Exception(message) {
     val isUnauthorized: Boolean
         get() = status == 401

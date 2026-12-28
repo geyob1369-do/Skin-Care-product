@@ -1,0 +1,64 @@
+{
+  "mockOnly": true,
+  "context": {
+    "mockOnly": true,
+    "createdAt": "2026-12-27T08:43:09.735Z",
+    "productId": 15,
+    "productName": "Citrus Glow Essence",
+    "orderId": 282,
+    "orderReference": "LS-20261227-C5CEB5E1",
+    "orderTotal": 2080,
+    "paymentId": 196,
+    "transactionReference": "LS1cb7ba09c1a2e532",
+    "providerReference": "MOCKCHAPA17983609897211",
+    "checkoutUrl": "http://127.0.0.1:5199/checkout/MOCKCHAPA17983609897211"
+  },
+  "checks": [
+    {
+      "name": "Payments list shows the Chapa payment with a CHAPA badge",
+      "passed": true,
+      "detail": "Payment #196 Chapa hosted checkout CHAPA · TEST LS-20261227-C5CEB5E1 Order status: Pending Luma Demo Customer customer@luma.demo ETB 2,080.00 Pending Dec 27, 2026, 11:43 AM View"
+    },
+    {
+      "name": "Detail modal has the CHAPA · TEST badge",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "Detail modal shows Chapa test-mode banner",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "Detail modal shows provider reference and Chapa status",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "Detail modal shows the Verify with Chapa button and no manual approve/reject",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "Verify with Chapa reports the mock pending result",
+      "passed": true,
+      "detail": "Welcome back, Luma Store Owner (Demo). | Chapa reports the payment is still pending. Check again later."
+    },
+    {
+      "name": "Payment stayed pending after mock verification",
+      "passed": true,
+      "detail": "API status=pending, providerStatus=pending"
+    },
+    {
+      "name": "Payment record is Chapa test mode",
+      "passed": true,
+      "detail": ""
+    }
+  ],
+  "screenshots": [
+    "screenshots/functional-testing/admin/chapa-01-payments-list-mock.png",
+    "screenshots/functional-testing/admin/chapa-02-payment-detail-mock.png",
+    "screenshots/functional-testing/admin/chapa-03-payment-verify-pending-mock.png"
+  ],
+  "finishedAt": "2026-12-27T08:43:50.568Z"
+}

@@ -375,6 +375,13 @@ confirmation skips stock deduction when `stock_reserved` is true, so stock is
 never deducted twice. Legacy orders with `stock_reserved = FALSE` still use the
 old revalidate-and-deduct confirmation path.
 
+## Chapa (test mode)
+
+See `PAYMENTS.md` for the full reference: Chapa API v2 hosted checkout (test
+keys only), webhook signature and replay rules, and customer and admin Chapa
+endpoints. Customers do not need to verify an email address before checkout.
+New script: `npm run test:chapa` (local mock Chapa HTTP server).
+
 ## Testing
 
 ```bash

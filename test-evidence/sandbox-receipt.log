@@ -1,0 +1,6 @@
+{
+  "url": "https://checkout.chapa.global/test/receipt/HCEfe1BXSx3C",
+  "title": "Chapa Checkout",
+  "text": "Chapa\nRECEIPT\n\nTEST MODE\n\nNo actual money is used in the test mode. Only our test cards and bank accounts can be used.\n\nReceipt From\nEyob Getachew\nTIN 1234567890\nPhone No.\nAddress Test Address\nChapa Financial Technologies S.C\nTIN 0071406415\nVAT Reg. 18595770010\nPhone No. +251-960724272\nWebsite chapa.co\nPAYMENT DETAILS\nHCEfe1BXSx3C\nPayer Name / የከፋይ ስም\nSandbox Test Buyer\nPhone Number / ስልክ ቁጥር\n251900000000\nEmail Address / ኢሜል አድራሻ\nPayment Method / የክፍያ መንገድ\ntest\nStatus / ሁኔታ\nSuccess\nPayment Date / የክፍያ ቀን\nPayment Reason / የክፍያ ምክንያት\nOnline Payments\nReferences\nChapa: HCEfe1BXSx3C\nBank:\nSub Total\n2,080.00 ETB\nCharge\n52.00 ETB\nTotal\n2,132.00 ETB\n+251-960724272\ninfo@chapa.co\nThank You For Using Chapa"
+}
+SCREENSHOT screenshots/functional-testing/sandbox/success-04-receipt.png
