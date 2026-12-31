@@ -141,6 +141,36 @@ paid, which includes the Chapa service fee when the customer pays that fee.
 
 ---
 
+## BUG-01 — Pending Chapa payment could not be resumed from Android order details
+
+| Field | Detail |
+| --- | --- |
+| Severity | High — a customer who left the Chapa page could not reopen, check or cancel the pending payment from the order |
+| Component | Android app — `OrderDetailsScreen.kt` |
+| Found by | Android emulator test, order 404 (`LS-20261228-894E2A94`) with a pending Chapa payment |
+| Fix | Order details now treats a latest Chapa payment with status `pending` as actionable. It shows **Continue Chapa payment** (opens the payment screen with the pending card), or **View payment status** when under review. Both buttons open `onPayOrder`. |
+| Verification | Rebuilt debug APK, installed on emulator. Order 404 showed **Continue Chapa payment** and opened the Chapa pending card with **I have finished - check payment status** and **Cancel this payment attempt**. Cancel set the payment to `failed` (`cancelled_by_customer`) and the order stayed `pending`. |
+
+## BUG-03 — Supabase Storage 400 on missing objects crashed file reads
+
+| Field | Detail |
+| --- | --- |
+| Severity | Medium — deleting or reading a missing product image or receipt threw a server error instead of returning "not found" |
+| Component | Backend — `backend/src/services/supabaseStorage.js` |
+| Found by | Real Supabase Storage round-trip test on 30 December 2026. Upload and read succeeded; reading a deleted object returned HTTP 400 with `{"statusCode":404,"code":"NoSuchKey"}`. `readSupabaseObject` only treated HTTP 404 as missing. |
+| Fix | `readSupabaseObject` now returns `null` for HTTP 404 and for HTTP 400 bodies with `statusCode: 404` or `code: NoSuchKey`. |
+| Verification | Re-ran the round trip for both buckets: upload → read matched bytes; after delete the read returned `null` without an error. |
+
+## BUG-04 — Storage and hosted-database settings were validated but not exported
+
+| Field | Detail |
+| --- | --- |
+| Severity | High for deployment — starting with `STORAGE_PROVIDER=supabase` would crash on the first image or receipt operation |
+| Component | Backend — `backend/src/config/env.js` |
+| Found by | Deployment-readiness audit on 30 December 2026. Uncommitted changes read `config.storage.*` and `config.db.connectionString` / `config.db.ssl`, but the config object did not contain them. |
+| Fix | Exported `config.storage` (`provider`, `supabaseUrl`, `supabaseSecretKey`, bucket names) and `config.db.connectionString` / `config.db.ssl`. |
+| Verification | Backend started with `STORAGE_PROVIDER=supabase` against the real Supabase project: `/api/health` returned 200, `/admin/` returned 200, and both storage buckets passed upload/read/delete round trips. Functional 96/96 and Chapa 40/40 still pass. |
+
 ## Failures that were test-script mistakes (not application bugs)
 
 First runs of the new test scripts showed failures that were caused by wrong

@@ -2,10 +2,10 @@ import crypto from 'node:crypto';
 import { mkdir, readFile, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { config } from '../config/env.js';
+import { readSupabaseObject, removeSupabaseObject, uploadSupabaseObject } from './supabaseStorage.js';
 
-// Private receipt storage. Files live outside any public/static folder and are
-// never served by URL alone. Only random generated names are used on disk;
-// user-supplied filenames are never used for paths.
+// Private receipt storage. Local development uses disk; Render stores receipts
+// in a private Supabase bucket and serves them only through authenticated APIs.
 
 const STORAGE_DIR = path.resolve(config.payments.receiptStorageDir);
 const STORAGE_KEY_PATTERN =
@@ -36,15 +36,15 @@ export function detectImageType(buffer) {
 
 export async function storeReceiptFile({ buffer, imageType }) {
   const storageKey = `${crypto.randomUUID()}.${imageType.extension}`;
-  await mkdir(STORAGE_DIR, { recursive: true });
-  const fullPath = path.join(STORAGE_DIR, storageKey);
-  // 'wx' refuses to overwrite an existing file.
-  await writeFile(fullPath, buffer, { flag: 'wx', mode: 0o600 });
-  return {
-    storageKey,
-    mimeType: imageType.mimeType,
-    sizeBytes: buffer.length,
-  };
+  if (config.storage.provider === 'supabase') {
+    await uploadSupabaseObject(config.storage.paymentReceiptsBucket, storageKey, buffer, imageType.mimeType);
+  } else {
+    await mkdir(STORAGE_DIR, { recursive: true });
+    const fullPath = path.join(STORAGE_DIR, storageKey);
+    // 'wx' refuses to overwrite an existing file.
+    await writeFile(fullPath, buffer, { flag: 'wx', mode: 0o600 });
+  }
+  return { storageKey, mimeType: imageType.mimeType, sizeBytes: buffer.length };
 }
 
 // Resolve a stored key to a path inside the storage directory. Rejects any key
@@ -61,30 +61,38 @@ function resolveStoredPath(storageKey) {
 }
 
 export async function readReceiptFile(storageKey) {
-  const fullPath = resolveStoredPath(storageKey);
-  if (!fullPath) {
-    return null;
+  if (!STORAGE_KEY_PATTERN.test(String(storageKey ?? ''))) return null;
+  if (config.storage.provider === 'supabase') {
+    return readSupabaseObject(config.storage.paymentReceiptsBucket, storageKey);
   }
+
+  const fullPath = resolveStoredPath(storageKey);
+  if (!fullPath) return null;
   try {
     return await readFile(fullPath);
   } catch (err) {
-    if (err?.code === 'ENOENT') {
-      return null;
-    }
+    if (err?.code === 'ENOENT') return null;
     throw err;
   }
 }
 
 export async function removeReceiptFile(storageKey) {
-  const fullPath = resolveStoredPath(storageKey);
-  if (!fullPath) {
+  if (!STORAGE_KEY_PATTERN.test(String(storageKey ?? ''))) return;
+  if (config.storage.provider === 'supabase') {
+    try {
+      await removeSupabaseObject(config.storage.paymentReceiptsBucket, storageKey);
+    } catch (err) {
+      console.error('Could not remove receipt object:', err?.message || 'unknown error');
+    }
     return;
   }
+
+  const fullPath = resolveStoredPath(storageKey);
+  if (!fullPath) return;
   try {
     await unlink(fullPath);
   } catch (err) {
     if (err?.code !== 'ENOENT') {
-      // Do not crash a request because an old receipt could not be removed.
       console.error('Could not remove old receipt file:', err?.code || 'unknown');
     }
   }

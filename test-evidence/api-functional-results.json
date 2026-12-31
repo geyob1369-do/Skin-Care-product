@@ -2,7 +2,7 @@
   "total": 96,
   "passed": 96,
   "failed": 0,
-  "generatedAt": "2026-12-28T19:58:02.295Z",
+  "generatedAt": "2026-12-31T14:44:37.812Z",
   "cleanupFailed": false,
   "results": [
     {
@@ -14,8 +14,8 @@
       "steps": "POST /api/auth/register with valid fullName, email, phone, password. Expected: 201, customer object without password hash, Bearer token.",
       "expected": "User in customers table; token accepted by GET /api/users/me.",
       "status": "PASS",
-      "actual": "201; customer id 208; email normalised to lowercase; password stored as bcrypt hash.",
-      "durationMs": 1409
+      "actual": "201; customer id 278; email normalised to lowercase; password stored as bcrypt hash.",
+      "durationMs": 1098
     },
     {
       "id": "AUTH-02",
@@ -27,7 +27,7 @@
       "expected": "Second registration returns 409 and does not create a second customer.",
       "status": "PASS",
       "actual": "409 \"An account with this email already exists.\"; customer count for email stays 1.",
-      "durationMs": 2938
+      "durationMs": 2669
     },
     {
       "id": "AUTH-03",
@@ -39,7 +39,7 @@
       "expected": "400 with a validation message; no customer row created.",
       "status": "PASS",
       "actual": "400 \"email must be a valid email address.\".",
-      "durationMs": 17
+      "durationMs": 9
     },
     {
       "id": "AUTH-04",
@@ -51,7 +51,7 @@
       "expected": "Each request returns 400; no customer is created.",
       "status": "PASS",
       "actual": "All 4 weak passwords returned 400 with the password rule message.",
-      "durationMs": 28
+      "durationMs": 24
     },
     {
       "id": "AUTH-05",
@@ -63,7 +63,7 @@
       "expected": "Each request returns 400.",
       "status": "PASS",
       "actual": "Missing name, short name and invalid phone each returned 400.",
-      "durationMs": 25
+      "durationMs": 17
     },
     {
       "id": "AUTH-06",
@@ -74,8 +74,8 @@
       "steps": "Register a customer, then POST /api/auth/login with the same email and password.",
       "expected": "200 with customer and token; token works on GET /api/users/me.",
       "status": "PASS",
-      "actual": "200; customer 211; email login is case-insensitive.",
-      "durationMs": 2778
+      "actual": "200; customer 281; email login is case-insensitive.",
+      "durationMs": 2279
     },
     {
       "id": "AUTH-07",
@@ -87,7 +87,7 @@
       "expected": "Both return 401 with the same generic message \"Invalid email or password.\".",
       "status": "PASS",
       "actual": "Both 401 \"Invalid email or password.\" (no account enumeration).",
-      "durationMs": 2024
+      "durationMs": 2528
     },
     {
       "id": "AUTH-08",
@@ -99,7 +99,7 @@
       "expected": "Both return 400.",
       "status": "PASS",
       "actual": "400 \"email and password are required.\".",
-      "durationMs": 10
+      "durationMs": 49
     },
     {
       "id": "AUTH-09",
@@ -111,7 +111,7 @@
       "expected": "Every call returns 401 with a JSON error envelope.",
       "status": "PASS",
       "actual": "16 unauthenticated/invalid-token checks and 4 admin-token checks all returned 401.",
-      "durationMs": 72
+      "durationMs": 104
     },
     {
       "id": "PROF-01",
@@ -122,8 +122,8 @@
       "steps": "Authenticated GET /api/users/me.",
       "expected": "200 with id, fullName, email, phone, createdAt; no password hash.",
       "status": "PASS",
-      "actual": "200; id 212, fullName \"FT profile\", phone +251911223344.",
-      "durationMs": 1000
+      "actual": "200; id 282, fullName \"FT profile\", phone +251911223344.",
+      "durationMs": 1205
     },
     {
       "id": "PROF-02",
@@ -135,7 +135,7 @@
       "expected": "200 with new values; GET /api/users/me returns the same values.",
       "status": "PASS",
       "actual": "200; new name and phone persisted in PostgreSQL.",
-      "durationMs": 20
+      "durationMs": 183
     },
     {
       "id": "PROF-03",
@@ -147,7 +147,7 @@
       "expected": "200 with phone null.",
       "status": "PASS",
       "actual": "200; phone stored as NULL.",
-      "durationMs": 7
+      "durationMs": 9
     },
     {
       "id": "PROF-04",
@@ -159,7 +159,7 @@
       "expected": "All return 400; email and password stay unchanged.",
       "status": "PASS",
       "actual": "All 8 invalid profile updates returned 400; email unchanged.",
-      "durationMs": 46
+      "durationMs": 76
     },
     {
       "id": "ADDR-01",
@@ -171,7 +171,7 @@
       "expected": "200 with addresses: [].",
       "status": "PASS",
       "actual": "200; addresses = [].",
-      "durationMs": 1049
+      "durationMs": 1387
     },
     {
       "id": "ADDR-02",
@@ -182,8 +182,8 @@
       "steps": "POST /api/users/me/addresses with complete delivery data and no isDefault flag.",
       "expected": "201; isDefault true; address listed by GET.",
       "status": "PASS",
-      "actual": "201; address id 164 isDefault=true.",
-      "durationMs": 17
+      "actual": "201; address id 239 isDefault=true.",
+      "durationMs": 128
     },
     {
       "id": "ADDR-03",
@@ -195,7 +195,7 @@
       "expected": "Exactly one default address exists at every step.",
       "status": "PASS",
       "actual": "3 addresses; exactly 1 default (the third), listed first.",
-      "durationMs": 34
+      "durationMs": 409
     },
     {
       "id": "ADDR-04",
@@ -207,7 +207,7 @@
       "expected": "200 with updated values; previous default becomes non-default.",
       "status": "PASS",
       "actual": "200; Office 2 updated and is the only default.",
-      "durationMs": 26
+      "durationMs": 72
     },
     {
       "id": "ADDR-05",
@@ -219,7 +219,7 @@
       "expected": "All return 400.",
       "status": "PASS",
       "actual": "7 invalid creates, empty and invalid PATCH all returned 400.",
-      "durationMs": 67
+      "durationMs": 143
     },
     {
       "id": "ADDR-06",
@@ -231,7 +231,7 @@
       "expected": "B's list is empty and PATCH/DELETE return 404.",
       "status": "PASS",
       "actual": "Other customer list empty; PATCH and DELETE returned 404.",
-      "durationMs": 935
+      "durationMs": 1610
     },
     {
       "id": "ADDR-07",
@@ -242,8 +242,8 @@
       "steps": "DELETE the current default address; GET list.",
       "expected": "200 deleted; the newest remaining address becomes the default.",
       "status": "PASS",
-      "actual": "Deleted default id 165; new default id 166.",
-      "durationMs": 17
+      "actual": "Deleted default id 240; new default id 241.",
+      "durationMs": 44
     },
     {
       "id": "ADDR-08",
@@ -255,7 +255,7 @@
       "expected": "List becomes empty; repeat delete/patch return 404.",
       "status": "PASS",
       "actual": "Deleted 2 addresses; list empty; repeat delete and PATCH returned 404.",
-      "durationMs": 56
+      "durationMs": 169
     },
     {
       "id": "ADDR-09",
@@ -267,7 +267,7 @@
       "expected": "First 20 return 201; the 21st returns 409; DB count stays 20.",
       "status": "PASS",
       "actual": "20 created; 21st returned 409 \"You can save up to 20 delivery addresses.\".",
-      "durationMs": 1036
+      "durationMs": 2873
     },
     {
       "id": "CAT-01",
@@ -278,8 +278,8 @@
       "steps": "GET /api/categories.",
       "expected": "200 with at least the 6 seeded categories plus the test category; every item has id and name.",
       "status": "PASS",
-      "actual": "200; 7 categories; test category \"FT Category 1798487844099-40b28e\" present.",
-      "durationMs": 4
+      "actual": "200; 8 categories; test category \"FT Category 1798728229389-931c0f\" present.",
+      "durationMs": 21
     },
     {
       "id": "CAT-02",
@@ -290,8 +290,8 @@
       "steps": "GET /api/products?limit=100.",
       "expected": "200; only available products; numeric prices; stockQuantity present; pagination totals match DB.",
       "status": "PASS",
-      "actual": "200; 14 products returned, total 14 = DB available count; hidden product excluded.",
-      "durationMs": 15
+      "actual": "200; 15 products returned, total 15 = DB available count; hidden product excluded.",
+      "durationMs": 23
     },
     {
       "id": "CAT-03",
@@ -299,11 +299,11 @@
       "feature": "Product catalog",
       "title": "Filter products by category (name and id)",
       "preconditions": "Test admin, test bank account, test category and test products exist; PostgreSQL is reachable.",
-      "steps": "GET /api/products?category=FT Category 1798487844099-40b28e and ?category=50.",
+      "steps": "GET /api/products?category=FT Category 1798728229389-931c0f and ?category=68.",
       "expected": "Both return the same test products only.",
       "status": "PASS",
       "actual": "Name and id filters both returned 4 products of the test category.",
-      "durationMs": 16
+      "durationMs": 101
     },
     {
       "id": "CAT-04",
@@ -314,8 +314,8 @@
       "steps": "GET /api/products?search=FT Serum, ?search=%25, ?sort=price_asc, ?sort=bad.",
       "expected": "Search finds the test serum; \"%\" is escaped and finds nothing; price_asc is ascending; invalid sort returns 400.",
       "status": "PASS",
-      "actual": "Search found P1; \"%\" escaped (0 rows); price_asc sorted 14 products; sort=bad returned 400.",
-      "durationMs": 39
+      "actual": "Search found P1; \"%\" escaped (0 rows); price_asc sorted 15 products; sort=bad returned 400.",
+      "durationMs": 58
     },
     {
       "id": "CAT-05",
@@ -327,7 +327,7 @@
       "expected": "Details return matching name/price/stock; hidden and missing return 404; featured excludes hidden product.",
       "status": "PASS",
       "actual": "by id and slug 200; missing number, hidden product and unknown slug 404; featured returned 5 available products.",
-      "durationMs": 34
+      "durationMs": 111
     },
     {
       "id": "CAT-06",
@@ -339,7 +339,7 @@
       "expected": "Each returns 400.",
       "status": "PASS",
       "actual": "5 invalid catalog queries returned 400.",
-      "durationMs": 16
+      "durationMs": 31
     },
     {
       "id": "CART-01",
@@ -351,7 +351,7 @@
       "expected": "200; items [], totalItems 0, subtotal 0.",
       "status": "PASS",
       "actual": "200; empty cart with zero totals.",
-      "durationMs": 1486
+      "durationMs": 1200
     },
     {
       "id": "CART-02",
@@ -363,7 +363,7 @@
       "expected": "201; one item with quantity 2, unitPrice 250.5, subtotal 501, totalItems 2; client price ignored.",
       "status": "PASS",
       "actual": "201; unitPrice 250.5, subtotal 501, totalItems 2; client price ignored.",
-      "durationMs": 35
+      "durationMs": 34
     },
     {
       "id": "CART-03",
@@ -375,7 +375,7 @@
       "expected": "200; still one line with quantity 3 and subtotal 751.5.",
       "status": "PASS",
       "actual": "200; merged to quantity 3, subtotal 751.5, one cart line.",
-      "durationMs": 56
+      "durationMs": 147
     },
     {
       "id": "CART-04",
@@ -387,7 +387,7 @@
       "expected": "200; subtotal follows quantity (1002 then 501).",
       "status": "PASS",
       "actual": "200; quantity 4 → subtotal 1002; quantity 2 → subtotal 501.",
-      "durationMs": 59
+      "durationMs": 49
     },
     {
       "id": "CART-05",
@@ -399,7 +399,7 @@
       "expected": "Every request returns 400 (no change to the cart).",
       "status": "PASS",
       "actual": "6 invalid adds and 5 invalid updates returned 400; cart still has quantity 2.",
-      "durationMs": 48
+      "durationMs": 147
     },
     {
       "id": "CART-06",
@@ -411,7 +411,7 @@
       "expected": "Above-stock and unavailable return 409; unknown product returns 404.",
       "status": "PASS",
       "actual": "Above stock add 409; 3 added; above stock update 409; unavailable product 409; missing product 404.",
-      "durationMs": 52
+      "durationMs": 114
     },
     {
       "id": "CART-07",
@@ -423,7 +423,7 @@
       "expected": "subtotal 801.00, totalItems 5; every line subtotal = unitPrice × quantity.",
       "status": "PASS",
       "actual": "subtotal 801.00 = 501.00 + 300.00; totalItems 5; all line subtotals consistent.",
-      "durationMs": 8
+      "durationMs": 16
     },
     {
       "id": "CART-08",
@@ -435,7 +435,7 @@
       "expected": "Both return 404 and Customer A's cart is unchanged.",
       "status": "PASS",
       "actual": "Other customer PATCH and DELETE returned 404; owner cart unchanged.",
-      "durationMs": 30
+      "durationMs": 65
     },
     {
       "id": "CART-09",
@@ -447,7 +447,7 @@
       "expected": "After remove only P2 remains with recalculated subtotal; after clear the cart is empty.",
       "status": "PASS",
       "actual": "Removed P1 (subtotal 300); repeat remove 404; clear emptied the cart.",
-      "durationMs": 49
+      "durationMs": 115
     },
     {
       "id": "CHK-01",
@@ -459,7 +459,7 @@
       "expected": "400 \"Cart is empty.\" and no order created.",
       "status": "PASS",
       "actual": "400 \"Cart is empty.\"; order count unchanged.",
-      "durationMs": 35
+      "durationMs": 71
     },
     {
       "id": "CHK-02",
@@ -471,7 +471,7 @@
       "expected": "Each request returns 400 and the cart still holds the item.",
       "status": "PASS",
       "actual": "6 invalid checkouts returned 400; no order created; cart item kept.",
-      "durationMs": 926
+      "durationMs": 1677
     },
     {
       "id": "CHK-03",
@@ -482,8 +482,8 @@
       "steps": "Cart: P1 ×4 (250.50) and P2 ×2 (100.00). POST /api/orders/checkout with valid delivery.",
       "expected": "201; subtotal 1202.00; deliveryFee 100 (or configured); total 1302.00; 2 order_items; status pending; stock_reserved true; cart cleared.",
       "status": "PASS",
-      "actual": "201; order LS-20261228-DF2D3009; subtotal 1202, delivery 100, total 1302; 1 order row; stock P1 10→6, P2 3→1; cart cleared; client totals ignored.",
-      "durationMs": 105
+      "actual": "201; order LS-20261231-69776B74; subtotal 1202, delivery 100, total 1302; 1 order row; stock P1 10→6, P2 3→1; cart cleared; client totals ignored.",
+      "durationMs": 337
     },
     {
       "id": "CHK-04",
@@ -495,7 +495,7 @@
       "expected": "400 Cart is empty; order count unchanged.",
       "status": "PASS",
       "actual": "400; order count unchanged (exactly one order for the checkout).",
-      "durationMs": 8
+      "durationMs": 16
     },
     {
       "id": "CHK-05",
@@ -506,8 +506,8 @@
       "steps": "Customer B adds 1 unit of P2 (stock 1). Admin sets P2 stock to 0. Customer B checks out.",
       "expected": "409 Insufficient stock; no order or order_items created; stock stays 0; cart item still present.",
       "status": "PASS",
-      "actual": "409 \"Insufficient stock for \"FT Cream 1798487844099-40b28e\". 0 available.\"; no order created; stock stayed 0; cart item kept; stock restored to 1.",
-      "durationMs": 1205
+      "actual": "409 \"Insufficient stock for \"FT Cream 1798728229389-931c0f\". 0 available.\"; no order created; stock stayed 0; cart item kept; stock restored to 1.",
+      "durationMs": 2088
     },
     {
       "id": "PAY-01",
@@ -518,8 +518,8 @@
       "steps": "Customer A places an order (P1 ×1) and calls POST /api/payments/simulated/initiate {orderId}.",
       "expected": "201; pending online_gateway payment with provider simulated, amount = order total, reference SIM…; initiate event recorded.",
       "status": "PASS",
-      "actual": "201; payment 300 pending, amount 350.5 ETB = order total; SIMULATED notice returned; 1 initiated event.",
-      "durationMs": 83
+      "actual": "201; payment 404 pending, amount 350.5 ETB = order total; SIMULATED notice returned; 1 initiated event.",
+      "durationMs": 428
     },
     {
       "id": "PAY-02",
@@ -531,7 +531,7 @@
       "expected": "409 \"An active payment already exists for this order.\"; no new payment row.",
       "status": "PASS",
       "actual": "409 \"An active payment already exists for this order.\"; payment count stays 1.",
-      "durationMs": 12
+      "durationMs": 18
     },
     {
       "id": "PAY-03",
@@ -543,7 +543,7 @@
       "expected": "200 outcome failed; payment failed; order still pending; failure event stored; canPay true.",
       "status": "PASS",
       "actual": "200; payment failed; order pending; events [initiated, failure]; order detail canPay=true, canCancel=true.",
-      "durationMs": 28
+      "durationMs": 53
     },
     {
       "id": "PAY-04",
@@ -554,8 +554,8 @@
       "steps": "POST /api/payments/simulated/initiate again for the same order after the failed payment.",
       "expected": "201 with a new payment id; order count unchanged; old payment stays failed.",
       "status": "PASS",
-      "actual": "New payment 301 pending; old payment 300 failed; order count unchanged (1).",
-      "durationMs": 31
+      "actual": "New payment 405 pending; old payment 404 failed; order count unchanged (1).",
+      "durationMs": 132
     },
     {
       "id": "PAY-05",
@@ -566,8 +566,8 @@
       "steps": "Record P1 stock, then POST complete {result:\"success\"} on the retry payment.",
       "expected": "200 outcome paid; payment paid with gateway reference; order confirmed; history pending→confirmed; P1 stock unchanged since checkout; success event recorded.",
       "status": "PASS",
-      "actual": "200; paid with SIMTX-44C50C1EDDB2; order confirmed; P1 stock unchanged at 5; success event stored.",
-      "durationMs": 38
+      "actual": "200; paid with SIMTX-AFE6FA0DEB5E; order confirmed; P1 stock unchanged at 5; success event stored.",
+      "durationMs": 76
     },
     {
       "id": "PAY-06",
@@ -579,7 +579,7 @@
       "expected": "Both return 409; still exactly one paid payment; stock unchanged; order confirmed.",
       "status": "PASS",
       "actual": "Repeat complete 409; re-initiate 409; paid payments = 1; stock unchanged at 5.",
-      "durationMs": 16
+      "durationMs": 20
     },
     {
       "id": "PAY-07",
@@ -591,7 +591,7 @@
       "expected": "Invalid inputs return 400; another customer and unknown payment return 404; non-simulated payment returns 409.",
       "status": "PASS",
       "actual": "Invalid result 400; extra field 400; admin token 401; other customer 404; unknown payment 404.",
-      "durationMs": 25
+      "durationMs": 45
     },
     {
       "id": "PAY-08",
@@ -602,8 +602,8 @@
       "steps": "GET /api/payments/bank-transfer/accounts; create order B (P1 ×1); POST /api/payments/bank-transfer with the test bank and an amount field.",
       "expected": "Accounts list contains active test bank; 201 payment submitted with amount = order total (client amount ignored).",
       "status": "PASS",
-      "actual": "201; payment 302 submitted for amount 350.5 ETB (= order total); client amount/currency ignored.",
-      "durationMs": 67
+      "actual": "201; payment 406 submitted for amount 350.5 ETB (= order total); client amount/currency ignored.",
+      "durationMs": 86
     },
     {
       "id": "PAY-09",
@@ -615,7 +615,7 @@
       "expected": "Duplicate reference 409, unknown bank 409, invalid input 400, active payment 409.",
       "status": "PASS",
       "actual": "Duplicate reference 409; unknown bank 409; invalid order id/reference 400; second active payment 409; extra order cancelled to release stock.",
-      "durationMs": 178
+      "durationMs": 642
     },
     {
       "id": "PAY-10",
@@ -627,7 +627,7 @@
       "expected": "400 for missing/fake/wrong-type; 413 for oversized; payment stays submitted with no receipt.",
       "status": "PASS",
       "actual": "No file 400; fake PNG bytes 400; text/plain 400; 5 MB + 16 bytes 413; payment remains submitted without receipt.",
-      "durationMs": 108
+      "durationMs": 202
     },
     {
       "id": "PAY-11",
@@ -639,7 +639,7 @@
       "expected": "200; status under_review; hasReceipt true; receipt_uploaded_at set; private file created in receipt storage.",
       "status": "PASS",
       "actual": "200; status under_review; receipt 68 bytes stored under a random key.",
-      "durationMs": 18
+      "durationMs": 24
     },
     {
       "id": "PAY-12",
@@ -651,7 +651,7 @@
       "expected": "Owner 200 image/png with exact bytes; other customer 404; no token 401; admin 200 image/png; public path 404; customer on admin route 401.",
       "status": "PASS",
       "actual": "Owner 200 (bytes match); other customer 404; anonymous 401; admin 200 (bytes match); public, static and traversal paths 404; customer on admin route 401.",
-      "durationMs": 61
+      "durationMs": 79
     },
     {
       "id": "PAY-13",
@@ -663,7 +663,7 @@
       "expected": "Online payment upload returns 400; unknown payment returns 404.",
       "status": "PASS",
       "actual": "Online payment receipt upload 400; unknown payment 404.",
-      "durationMs": 14
+      "durationMs": 37
     },
     {
       "id": "PAY-14",
@@ -675,7 +675,7 @@
       "expected": "Approve without receipt 409; approve simulated 409; reject simulated 409.",
       "status": "PASS",
       "actual": "Approve without receipt 409; approve simulated 409; reject simulated 409; bank transfer still submitted.",
-      "durationMs": 71
+      "durationMs": 377
     },
     {
       "id": "PAY-15",
@@ -686,8 +686,8 @@
       "steps": "Approve payment B as admin. Then check payment, order, stock, status history, audit log.",
       "expected": "200 outcome paid; payment paid with reviewedBy and verifiedAt; order confirmed; history entry with admin changedBy; stock unchanged; audit log payment.approve.",
       "status": "PASS",
-      "actual": "200; paid; reviewedBy admin 72; order confirmed; history changedBy {id:72, role:'admin'}; P1 stock unchanged at 4; audit log present.",
-      "durationMs": 44
+      "actual": "200; paid; reviewedBy admin 89; order confirmed; history changedBy {id:89, role:'admin'}; P1 stock unchanged at 4; audit log present.",
+      "durationMs": 152
     },
     {
       "id": "PAY-16",
@@ -699,7 +699,7 @@
       "expected": "Both return 409; payment remains paid; order remains confirmed.",
       "status": "PASS",
       "actual": "Double approve 409; reject paid 409; payment still paid; order still confirmed.",
-      "durationMs": 16
+      "durationMs": 38
     },
     {
       "id": "PAY-17",
@@ -711,7 +711,7 @@
       "expected": "Invalid bodies return 400; valid rejection returns 200 rejected with rejection_reason/reviewedBy; order stays pending; customer sees reason and canPay=true.",
       "status": "PASS",
       "actual": "Empty/short/extra-field rejects 400; valid reject 200; reason visible to customer; order pending with canPay=true.",
-      "durationMs": 48
+      "durationMs": 147
     },
     {
       "id": "PAY-18",
@@ -722,8 +722,8 @@
       "steps": "Approve rejected payment C1; upload a receipt to rejected payment C1; submit a new bank transfer + receipt for order C.",
       "expected": "Approve rejected 409; receipt on rejected 409; new payment C2 created with status submitted then under_review; order still has 2 payments.",
       "status": "PASS",
-      "actual": "Approve/receipt on rejected payment returned 409; new payment 305 is under_review; order has 2 payments.",
-      "durationMs": 76
+      "actual": "Approve/receipt on rejected payment returned 409; new payment 409 is under_review; order has 2 payments.",
+      "durationMs": 228
     },
     {
       "id": "PAY-19",
@@ -735,7 +735,7 @@
       "expected": "Cancel 200; order cancelled; stock restored once (P2 +1); second cancel 409.",
       "status": "PASS",
       "actual": "Cancelled; P2 stock 0→1; second cancel 409.",
-      "durationMs": 52
+      "durationMs": 210
     },
     {
       "id": "PAY-20",
@@ -746,8 +746,8 @@
       "steps": "Create order D (P1 ×1), bank transfer + receipt. Update payment amount +0.01 in DB. Admin approves.",
       "expected": "200 outcome reconciliation_required; issue type amount_mismatch stored open; payment stays under_review; order stays pending; no stock change.",
       "status": "PASS",
-      "actual": "outcome reconciliation_required (amount_mismatch); issue 31 open; payment under_review; order pending; stock unchanged.",
-      "durationMs": 112
+      "actual": "outcome reconciliation_required (amount_mismatch); issue 43 open; payment under_review; order pending; stock unchanged.",
+      "durationMs": 502
     },
     {
       "id": "PAY-21",
@@ -759,7 +759,7 @@
       "expected": "If no gateway is configured: online payment returns 503 and the chapa webhook returns 404. If Chapa test mode is configured: online payment rejects a second active payment with 409 without calling Chapa, the chapa webhook returns 503 (webhook secret not configured) or 401 (bad signature), and unknown providers return 404.",
       "status": "PASS",
       "actual": "Chapa test mode configured: online payment rejected the second active payment with 409 without calling Chapa; chapa webhook 503 (webhook not configured); unknown webhook 404.",
-      "durationMs": 16
+      "durationMs": 40
     },
     {
       "id": "ORD-01",
@@ -771,7 +771,7 @@
       "expected": "A sees only A's orders (newest first) with payment summary; B sees only B's; fresh customer sees empty list with total 0.",
       "status": "PASS",
       "actual": "A: 5 orders (limit 2 returned 2); B: 0 orders, none of A; fresh customer: empty.",
-      "durationMs": 1035
+      "durationMs": 1324
     },
     {
       "id": "ORD-02",
@@ -783,7 +783,7 @@
       "expected": "Owner 200 with items/payments/statusHistory/delivery/flags; other customer 404; invalid id 400; missing id 404.",
       "status": "PASS",
       "actual": "Owner 200: 1 item, 1 payment, 2 timeline rows; other customer 404; invalid id 400; missing id 404.",
-      "durationMs": 29
+      "durationMs": 28
     },
     {
       "id": "ORD-03",
@@ -795,7 +795,7 @@
       "expected": "200 cancelled; cancelledAt set; stock_reserved false; P1 +4 and P2 +2 restored; history row by customer (changedBy null); second cancel 409.",
       "status": "PASS",
       "actual": "200; P1 3→7, P2 1→3; second cancel 409; stock restored once.",
-      "durationMs": 30
+      "durationMs": 167
     },
     {
       "id": "ORD-04",
@@ -807,7 +807,7 @@
       "expected": "All return 409 except another customer's order, which returns 404.",
       "status": "PASS",
       "actual": "Paid order 409 \"Order cannot be cancelled in its current status.\"; under-review order 409 \"Order has an active or completed payment and cannot be cancelled.\"; already-cancelled 409; other customer 404.",
-      "durationMs": 23
+      "durationMs": 30
     },
     {
       "id": "ORD-05",
@@ -819,7 +819,7 @@
       "expected": "All return 400.",
       "status": "PASS",
       "actual": "4 invalid order queries and invalid order id returned 400.",
-      "durationMs": 13
+      "durationMs": 23
     },
     {
       "id": "ORD-06",
@@ -830,8 +830,8 @@
       "steps": "Customer B places order F (P1 ×1), checks details, cancels it and lists own orders.",
       "expected": "Order created for B only; A gets 404 for it; B list has only B orders; cancel restores P1 stock once.",
       "status": "PASS",
-      "actual": "Order LS-20261228-8CE6948F belongs to B (A gets 404); cancelled; P1 6→7.",
-      "durationMs": 62
+      "actual": "Order LS-20261231-A347B597 belongs to B (A gets 404); cancelled; P1 6→7.",
+      "durationMs": 949
     },
     {
       "id": "INV-01",
@@ -842,8 +842,8 @@
       "steps": "POST /api/admin/products/P4/stock {newQuantity:9, reason:\"FT stock adjustment\"}.",
       "expected": "200; product stock 9; response adjustment previous 5 → new 9 with admin and reason; GET inventory-adjustments lists it; audit log written.",
       "status": "PASS",
-      "actual": "200; P4 stock 5→9; adjustment 37 listed and audited.",
-      "durationMs": 29
+      "actual": "200; P4 stock 5→9; adjustment 52 listed and audited.",
+      "durationMs": 209
     },
     {
       "id": "INV-02",
@@ -855,7 +855,7 @@
       "expected": "All invalid requests return 400; unknown product returns 404; stock unchanged.",
       "status": "PASS",
       "actual": "6 invalid stock adjustments returned 400; unknown product 404; stock unchanged.",
-      "durationMs": 38
+      "durationMs": 178
     },
     {
       "id": "INV-03",
@@ -867,7 +867,7 @@
       "expected": "P4 hidden from public list and details 404; add to cart 409; after reactivation it is visible again.",
       "status": "PASS",
       "actual": "Deactivated: hidden from list, details 404, cart add 409; reactivated: details 200.",
-      "durationMs": 54
+      "durationMs": 276
     },
     {
       "id": "INV-04",
@@ -879,7 +879,7 @@
       "expected": "Checkout fails with 409 and stock stays 0; cart remains; restoring stock allows checkout.",
       "status": "PASS",
       "actual": "Zero stock checkout 409; cart kept; after restore checkout 201 and cancel returned stock to 9.",
-      "durationMs": 96
+      "durationMs": 461
     },
     {
       "id": "ADM-01",
@@ -891,7 +891,7 @@
       "expected": "Valid 200 with admin + token; wrong password and unknown email 401; empty body 400.",
       "status": "PASS",
       "actual": "Valid 200; wrong password 401; unknown email 401; empty body 400.",
-      "durationMs": 1531
+      "durationMs": 2275
     },
     {
       "id": "ADM-02",
@@ -903,7 +903,7 @@
       "expected": "All return 401.",
       "status": "PASS",
       "actual": "10 admin routes × (no token, customer token) all returned 401; malformed token 401.",
-      "durationMs": 60
+      "durationMs": 153
     },
     {
       "id": "ADM-03",
@@ -915,7 +915,7 @@
       "expected": "Self-deactivation 409; deactivated admin token 403; login 403; reactivation restores access.",
       "status": "PASS",
       "actual": "Second admin deactivated: token 403, login 403; reactivated: token 200; self-deactivation 409; bad body 400; missing admin 404.",
-      "durationMs": 857
+      "durationMs": 973
     },
     {
       "id": "ADM-04",
@@ -926,8 +926,8 @@
       "steps": "GET /api/admin/dashboard/summary; compare counts with direct SQL queries.",
       "expected": "200; totalProducts, activeProducts, totalCustomers, totalOrders, ordersDelivered, verifiedPaidOrders and verifiedRevenue match SQL; recentOrders and recentPaymentActivity present.",
       "status": "PASS",
-      "actual": "Summary matches SQL: 15 products (14 active), 15 customers, 23 orders, 15 verified paid (25821 ETB), 2 awaiting review, 1 open issues.",
-      "durationMs": 39
+      "actual": "Summary matches SQL: 16 products (15 active), 16 customers, 25 orders, 16 verified paid (27701 ETB), 2 awaiting review, 1 open issues.",
+      "durationMs": 30
     },
     {
       "id": "ADM-05",
@@ -938,8 +938,8 @@
       "steps": "POST product valid; duplicate slug; unknown category; negative price; 1-character name; PATCH price/name/rating; PATCH with stockQuantity (400).",
       "expected": "Valid create 201; duplicate slug 409; validation errors 400; update 200 and reflected in DB.",
       "status": "PASS",
-      "actual": "Created product 92; duplicate slug 409; 6 invalid creates 400; update persisted (55.25, rating 4.8); stock/status via PATCH rejected 400.",
-      "durationMs": 158
+      "actual": "Created product 126; duplicate slug 409; 6 invalid creates 400; update persisted (55.25, rating 4.8); stock/status via PATCH rejected 400.",
+      "durationMs": 95
     },
     {
       "id": "ADM-06",
@@ -951,7 +951,7 @@
       "expected": "Delete 200; public product 404; order G item still shows name/price with productId null; repeat delete 404.",
       "status": "PASS",
       "actual": "P4 and P5 deleted (200); P5 order item kept name/price with productId null; repeat delete 404.",
-      "durationMs": 164
+      "durationMs": 268
     },
     {
       "id": "ADM-07",
@@ -963,7 +963,7 @@
       "expected": "Create 201; duplicate 409; update 200; empty delete 200; protected delete 409; missing 404.",
       "status": "PASS",
       "actual": "Create 201; duplicate 409; update 200; delete with products 409; delete empty 200; missing 404.",
-      "durationMs": 119
+      "durationMs": 100
     },
     {
       "id": "ADM-08",
@@ -975,7 +975,7 @@
       "expected": "Create 201; duplicate 409; edit 200; inactive hidden from public list; active visible again; invalid 400; missing 404.",
       "status": "PASS",
       "actual": "Create 201; duplicate 409; edit 200; inactive hidden from public list and visible in admin inactive filter; reactivated visible; status via PATCH 400; missing 404.",
-      "durationMs": 256
+      "durationMs": 120
     },
     {
       "id": "ADM-09",
@@ -987,7 +987,7 @@
       "expected": "List includes test customers with orderCount and totalSpent; detail includes addresses/orders and no password hash; missing ids 404; invalid id 400.",
       "status": "PASS",
       "actual": "Customer A listed (5 orders, totalSpent 1051.5); detail has 0 addresses and 5 orders; no password hash; missing 404; invalid id 400.",
-      "durationMs": 96
+      "durationMs": 37
     },
     {
       "id": "ADM-10",
@@ -998,8 +998,8 @@
       "steps": "GET /api/admin/payments (all), filter status=paid, paymentMethod=bank_transfer, provider=simulated, search by order reference; awaiting-review; detail; invalid filters; missing id.",
       "expected": "Filters return matching records; awaiting-review only submitted/under_review bank transfers; detail contains order/customer; invalid filters 400; missing id 404.",
       "status": "PASS",
-      "actual": "All 25 payments; filters consistent; awaiting-review 2; detail includes order/customer/receipt metadata; invalid filters 400; missing 404.",
-      "durationMs": 168
+      "actual": "All 28 payments; filters consistent; awaiting-review 2; detail includes order/customer/receipt metadata; invalid filters 400; missing 404.",
+      "durationMs": 109
     },
     {
       "id": "ADM-11",
@@ -1010,8 +1010,8 @@
       "steps": "List issues (all/open/resolved), get issue by id, resolve with note, resolve again, invalid inputs, missing id.",
       "expected": "Issue listed and open; resolve 200 with note/admin/resolvedAt; second resolve 409; invalid body 400; missing 404; invalid status filter 400.",
       "status": "PASS",
-      "actual": "Issue 31 open → resolved with note and admin; second resolve 409; empty body 400; missing 404; status filter validated.",
-      "durationMs": 147
+      "actual": "Issue 43 open → resolved with note and admin; second resolve 409; empty body 400; missing 404; status filter validated.",
+      "durationMs": 107
     },
     {
       "id": "ADM-12",
@@ -1022,8 +1022,8 @@
       "steps": "GET /api/admin/orders?search=<order ref>, ?status=delivered, ?paymentStatus=paid, ?paymentMethod=bank_transfer, ?dateFrom=2026-01-01&dateTo=2026-12-31, ?sort=oldest; invalid status/date/sort.",
       "expected": "Search finds order B; filters return consistent records; invalid values return 400.",
       "status": "PASS",
-      "actual": "Search found LS-20261228-E491D48F; paid/bank/date/sort filters consistent; 6 invalid queries returned 400.",
-      "durationMs": 179
+      "actual": "Search found LS-20261231-7FA84526; paid/bank/date/sort filters consistent; 6 invalid queries returned 400.",
+      "durationMs": 124
     },
     {
       "id": "DEL-01",
@@ -1035,7 +1035,7 @@
       "expected": "Each step 200; status updated; history rows with from/to and admin changedBy; customer GET /api/orders/:id reflects the same status and history.",
       "status": "PASS",
       "actual": "4 transitions succeeded; timeline [pending, confirmed, processing, ready_for_delivery, out_for_delivery, delivered]; changedBy admin; 4 audit rows.",
-      "durationMs": 258
+      "durationMs": 180
     },
     {
       "id": "DEL-02",
@@ -1047,7 +1047,7 @@
       "expected": "Each step 200; final status delivered; history records all steps.",
       "status": "PASS",
       "actual": "confirmed → processing → shipped → delivered succeeded; customer timeline has 5 rows.",
-      "durationMs": 150
+      "durationMs": 186
     },
     {
       "id": "DEL-03",
@@ -1059,7 +1059,7 @@
       "expected": "All invalid transitions return 409; bad input returns 400; status and history stay unchanged.",
       "status": "PASS",
       "actual": "Pending → non-payment statuses 409; confirmed → invalid targets 409; unknown status/missing/extra field 400; delivered/cancelled transitions 409; missing order 404; no history written by rejected transitions.",
-      "durationMs": 370
+      "durationMs": 701
     },
     {
       "id": "DEL-04",
@@ -1071,7 +1071,7 @@
       "expected": "No token/customer token 401; invalid id 400; long reason 400.",
       "status": "PASS",
       "actual": "No token 401; customer token 401; invalid order id 400; 501-character reason 400.",
-      "durationMs": 47
+      "durationMs": 49
     },
     {
       "id": "SEC-01",
@@ -1083,7 +1083,7 @@
       "expected": "Login 401/400, searches return empty lists, no data leak or SQL error (500).",
       "status": "PASS",
       "actual": "Injection strings returned 401/400 on logins and 0 rows on all searches; no 500 or data leak.",
-      "durationMs": 2407
+      "durationMs": 1672
     },
     {
       "id": "SEC-02",
@@ -1095,7 +1095,7 @@
       "expected": "First 5 return 401; 6th returns 429 with Retry-After; correct password is also blocked for the limited email; other admin login still works.",
       "status": "PASS",
       "actual": "5 failures → 401; 6th → 429 with Retry-After; correct password blocked for limited email; other admin login 200.",
-      "durationMs": 2403
+      "durationMs": 2182
     },
     {
       "id": "SEC-03",
@@ -1107,7 +1107,7 @@
       "expected": "Invalid JSON 400; unknown route 404 JSON envelope; unsupported method 404 JSON (no HTML stack trace).",
       "status": "PASS",
       "actual": "Invalid JSON 400; unknown route 404 \"Route not found: GET /api/does-not-exist\"; DELETE /api/categories 404 JSON.",
-      "durationMs": 19
+      "durationMs": 16
     },
     {
       "id": "SEC-04",
@@ -1119,7 +1119,7 @@
       "expected": "All return 401; no data changed.",
       "status": "PASS",
       "actual": "4 admin mutations with customer token 401; admin on customer profile 401; product price unchanged.",
-      "durationMs": 50
+      "durationMs": 25
     },
     {
       "id": "SEC-05",
@@ -1131,7 +1131,7 @@
       "expected": "Each list has only own payments; other customer's payment returns 404; unknown payment 404.",
       "status": "PASS",
       "actual": "A sees 6 own payments; B sees 1 own payments; other customer's payment 404; unknown 404.",
-      "durationMs": 80
+      "durationMs": 50
     },
     {
       "id": "ERR-01",
@@ -1143,7 +1143,7 @@
       "expected": "503 with status degraded, database disconnected and a databaseError; server does not crash.",
       "status": "PASS",
       "actual": "health 503 degraded (connect ECONNREFUSED 127.0.0.1:1); /api/products 500 \"Internal server error.\" without stack trace.",
-      "durationMs": 4120
+      "durationMs": 4113
     },
     {
       "id": "ERR-02",
@@ -1155,7 +1155,7 @@
       "expected": "Proxy returns 502 JSON envelope with a clear message; static page returns 200 HTML.",
       "status": "PASS",
       "actual": "Static index 200 HTML; /api/health through proxy 502 \"Cannot reach the backend API server. Make sure it is running.\".",
-      "durationMs": 907
+      "durationMs": 870
     }
   ]
 }

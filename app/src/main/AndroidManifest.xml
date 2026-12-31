@@ -3,16 +3,17 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
 
-    <!-- usesCleartextTraffic allows the local development backend over HTTP
-         (emulator host 10.0.2.2 or a LAN IP on the same Wi-Fi network).
-         Use HTTPS and remove this flag for a production backend. -->
+    <!-- Debug builds allow HTTP for the local development backend (emulator host
+         10.0.2.2 or a LAN IP). Release builds use HTTPS only (see build.gradle.kts). -->
     <application
         android:name=".LumaApplication"
         android:allowBackup="false"
         android:label="@string/app_name"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.LocalSkincare"
-        android:usesCleartextTraffic="true">
+        android:usesCleartextTraffic="${usesCleartextTraffic}">
         <activity
             android:name=".MainActivity"
             android:exported="true"

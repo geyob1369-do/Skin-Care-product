@@ -1,17 +1,24 @@
 import { Pool } from 'pg';
 import { config } from './env.js';
 
-// One shared pool for the whole backend. Routes and services should use this
-// pool instead of opening their own connections.
+// One shared pool for the whole backend. Render uses DATABASE_URL; local
+// development can continue using the split DB_HOST/DB_PORT settings.
+const connectionOptions = config.db.connectionString
+  ? { connectionString: config.db.connectionString }
+  : {
+      host: config.db.host,
+      port: config.db.port,
+      database: config.db.name,
+      user: config.db.user,
+      password: config.db.password,
+    };
+
 export const pool = new Pool({
-  host: config.db.host,
-  port: config.db.port,
-  database: config.db.name,
-  user: config.db.user,
-  password: config.db.password,
+  ...connectionOptions,
+  ...(config.db.ssl ? { ssl: { rejectUnauthorized: false } } : {}),
   max: 10,
   idleTimeoutMillis: 30000,
-  connectionTimeoutMillis: 5000,
+  connectionTimeoutMillis: 10000,
 });
 
 // Idle clients can lose their connection. Log it instead of crashing.

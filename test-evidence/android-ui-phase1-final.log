@@ -1,0 +1,6 @@
+FAIL AND-01 Guest home loads catalog from backend
+      AssertionError: App home screen did not load in time
+FAIL AND-02 Registration form validation errors
+      AssertionError: Bottom tab not found: Profile
+FAIL AND-03 Register a new account in the app
+      AssertionError: profile did not open after registration; texts=['YOUR ACCOUNT', 'Create your account', 'Join Luma Skin Care to save your bag and track every order.', 'Sign in', 'Create account', 'Full name', 'Full name must be 2 to 150 characters.', 'eyobg838@gmail.com', 'Email', 'TestPass123', 'Phone (optional)', 'Enter a valid phone number (7 to 15 digits).']

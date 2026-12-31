@@ -138,11 +138,27 @@ From the repository root:
 Debug APK output: `app/build/outputs/apk/debug/app-debug.apk`.
 
 Networking options:
-- **Android Emulator (default):** uses `http://10.0.2.2:5000/`.
+- **Android Emulator (default debug):** uses `http://10.0.2.2:5000/`.
 - **Physical device on same Wi-Fi:**
   `./gradlew :app:assembleDebug -PapiBaseUrl=http://<HOST_LAN_IP>:5000/`
 - **USB-connected device:**
   `adb reverse tcp:5000 tcp:5000` and `./gradlew :app:assembleDebug -PapiBaseUrl=http://127.0.0.1:5000/`
+- **Release build (Render):** HTTPS only, cleartext HTTP is disabled. The default URL is `https://luma-skin-care-api.onrender.com/` (the Render Blueprint service name):
+  ```bash
+  ./gradlew :app:assembleRelease
+  ./gradlew :app:assembleRelease -PapiBaseUrl=https://<REAL_RENDER_URL>/
+  ```
+  Release APK output: `app/build/outputs/apk/release/app-release.apk`.
+
+### 5. Render Deployment (API + Admin Dashboard)
+
+One Render Node web service serves the Express API at `/api` and the admin dashboard at `/admin/`. PostgreSQL and file storage use the existing Supabase project. See [DEPLOYMENT.md](DEPLOYMENT.md) for the full steps, required secrets and verification commands. In short:
+
+1. Set the Supabase database password and copy the Session Pooler URI.
+2. Push `main`, then in Render choose **New → Blueprint** and select the root `render.yaml`.
+3. Enter `DATABASE_URL`, `SUPABASE_SECRET_KEY`, and the Chapa test variables when prompted.
+4. Open `https://<service>.onrender.com/api/health` and `https://<service>.onrender.com/admin/`.
+5. Build the Android release APK with `-PapiBaseUrl=https://<service>.onrender.com/`.
 
 ## Running Backend Tests
 

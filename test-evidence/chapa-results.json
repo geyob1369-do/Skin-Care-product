@@ -1,9 +1,9 @@
 {
-  "total": 39,
-  "passed": 39,
+  "total": 40,
+  "passed": 40,
   "failed": 0,
   "cleanupFailed": false,
-  "generatedAt": "2026-12-28T19:12:28.965Z",
+  "generatedAt": "2026-12-31T14:45:00.157Z",
   "services": {
     "chapa": "MOCKED locally via HTTP server speaking documented Chapa API v2 shapes; no real Chapa sandbox call",
     "backend": "Real Express app",
@@ -20,7 +20,7 @@
       "expected": "201 with customer and token; message \"Account created successfully.\"; no verification-required fields; no verification token rows are created; no password hash in the response.",
       "status": "PASS",
       "actual": "201; token returned; message \"Account created successfully.\"; no verification fields; no token rows created.",
-      "durationMs": 798
+      "durationMs": 1476
     },
     {
       "id": "AC-02",
@@ -32,7 +32,7 @@
       "expected": "Login 200 with token and emailVerified=false; checkout 201 with pending order total 250 and stock reserved once; cancel 200 restores stock once.",
       "status": "PASS",
       "actual": "Unverified login 200; checkout 201 pending (total 250, stock -1); cancel 200 and stock restored once.",
-      "durationMs": 2005
+      "durationMs": 3550
     },
     {
       "id": "AC-03",
@@ -44,7 +44,7 @@
       "expected": "Duplicate → 409 \"An account with this email already exists.\"; wrong password → 401 \"Invalid email or password.\".",
       "status": "PASS",
       "actual": "Duplicate registration → 409 with the existing message; wrong password → 401.",
-      "durationMs": 2214
+      "durationMs": 2291
     },
     {
       "id": "AC-04",
@@ -56,7 +56,7 @@
       "expected": "GET 200 with the customer; PATCH 200 with the new name and phone; GET returns the saved profile.",
       "status": "PASS",
       "actual": "Profile read 200; update 200 with the new name and phone; second read returns the saved values.",
-      "durationMs": 1147
+      "durationMs": 1040
     },
     {
       "id": "AC-05",
@@ -68,7 +68,7 @@
       "expected": "404 for each route.",
       "status": "PASS",
       "actual": "POST /api/auth/verify-email → 404; POST /api/auth/verify-email/resend → 404; GET /verify-email → 404.",
-      "durationMs": 13
+      "durationMs": 20
     },
     {
       "id": "CH-01",
@@ -80,7 +80,7 @@
       "expected": "401 for both; no Chapa API call is made.",
       "status": "PASS",
       "actual": "401 without token; 401 with admin token; mock Chapa methods not called.",
-      "durationMs": 10
+      "durationMs": 15
     },
     {
       "id": "CH-02",
@@ -92,7 +92,7 @@
       "expected": "200 with configured=true, mode=test, provider=chapa; methods telebirr (mobile money, min 1 ETB) and card only; USD-only and disabled methods excluded; mock called with Bearer CHAPA_TEST_ key; secret key absent from response.",
       "status": "PASS",
       "actual": "Configured=true, mode=test; methods: telebirr (mobile money, 1–1,000,000 ETB) and card; usd_bank/disabled_method filtered out; mock received the test Bearer key; no secret in response.",
-      "durationMs": 16
+      "durationMs": 42
     },
     {
       "id": "CH-03",
@@ -104,7 +104,7 @@
       "expected": "401 without customer token (admin token rejected); 404 for another customer order; 400 for invalid orderId; no payment created.",
       "status": "PASS",
       "actual": "401 without customer token / with admin token; 404 for another customer; 400 for invalid orderId; zero payment rows.",
-      "durationMs": 125
+      "durationMs": 283
     },
     {
       "id": "CH-04",
@@ -115,8 +115,8 @@
       "steps": "POST /api/payments/chapa/initiate {orderId: orderA}. Inspect response and payments row.",
       "expected": "201; checkoutUrl from mock (https://checkout.chapa.global/CHREF...); provider chapa; mode test; payment pending; amount 250 ETB from order; unique merchant reference (LS + 16 hex, max 20 chars); idempotency key stored; Chapa reference, checkout URL, expiry, provider_mode=test stored.",
       "status": "PASS",
-      "actual": "201; checkoutUrl=https://checkout.chapa.global/CHREF00001; amount 250.00 ETB (server order total); ref=LS3eb06b7844d5bc30; key=chapa-LS3eb06b7844d5bc30; provider_reference and expiry stored.",
-      "durationMs": 37
+      "actual": "201; checkoutUrl=https://checkout.chapa.global/CHREF00001; amount 250.00 ETB (server order total); ref=LS3c629da291b560dd; key=chapa-LS3c629da291b560dd; provider_reference and expiry stored.",
+      "durationMs": 77
     },
     {
       "id": "CH-05",
@@ -128,7 +128,7 @@
       "expected": "201; mock received amount=25000 integer cents, currency=ETB, merchant_reference matching the DB reference, Idempotency-Key equal to the stored key, Bearer test key, preferred_payment_methods=[\"telebirr\"]; client amount/currency ignored.",
       "status": "PASS",
       "actual": "Mock received amount=25000, currency=ETB, merchant_reference matching DB, Idempotency-Key matching stored key, Bearer test key, preferred_payment_methods=[telebirr]. Client amount 1 / USD ignored.",
-      "durationMs": 105
+      "durationMs": 101
     },
     {
       "id": "CH-06",
@@ -140,7 +140,7 @@
       "expected": "400 \"Selected payment method is not available.\" for unknown/unsupported slugs; 400 for non-array; no Chapa init call and no payment row created.",
       "status": "PASS",
       "actual": "bitcoin → 400 not available; usd_bank → 400 not available; string value → 400; no Chapa init request; no payment row.",
-      "durationMs": 88
+      "durationMs": 182
     },
     {
       "id": "CH-07",
@@ -152,7 +152,7 @@
       "expected": "409 \"An active payment already exists for this order.\"; no new Chapa init call; still one payment row; same reference.",
       "status": "PASS",
       "actual": "409 active payment exists; mock init count unchanged; one payment row with the original reference.",
-      "durationMs": 9
+      "durationMs": 26
     },
     {
       "id": "CH-08",
@@ -163,8 +163,8 @@
       "steps": "Make mock Chapa return 500 twice; initiate order C; inspect attempts, payment row; then initiate order C again with mock healthy.",
       "expected": "First call → 502; payment failed; two mock requests used the same Idempotency-Key; second init → 201 with a different merchant reference and idempotency key.",
       "status": "PASS",
-      "actual": "First init → 502; payment marked failed after 2 mock attempts sharing Idempotency-Key chapa-LSc86431dd80818d74; retry → 201 with new reference LSb817837a7aebf079 and new key chapa-LSb817837a7aebf079.",
-      "durationMs": 83
+      "actual": "First init → 502; payment marked failed after 2 mock attempts sharing Idempotency-Key chapa-LS60b39bd4c5ef5b64; retry → 201 with new reference LS6795670c0fc29620 and new key chapa-LS6795670c0fc29620.",
+      "durationMs": 349
     },
     {
       "id": "CH-09",
@@ -176,7 +176,7 @@
       "expected": "Order stays pending before verification; verify returns outcome=pending; payment pending with provider_status pending and status message; order pending.",
       "status": "PASS",
       "actual": "Before verify: order pending. Verify with Chapa status pending → outcome pending; payment pending (providerStatus=pending); order pending.",
-      "durationMs": 27
+      "durationMs": 277
     },
     {
       "id": "CH-10",
@@ -188,7 +188,7 @@
       "expected": "outcome=paid; payment paid with gatewayTransactionId=Chapa reference, providerPaymentMethod=telebirr, verified_at set; order confirmed; stock unchanged; one confirmed status history entry.",
       "status": "PASS",
       "actual": "outcome=paid; payment paid; gatewayTransactionId=CHREF00001; method telebirr; order confirmed; stock unchanged (17); one confirmed history entry.",
-      "durationMs": 58
+      "durationMs": 66
     },
     {
       "id": "CH-11",
@@ -200,7 +200,7 @@
       "expected": "200 outcome=already_processed; no additional verify call to Chapa; payment paid; order confirmed; still one confirmed history entry.",
       "status": "PASS",
       "actual": "outcome=already_processed; no extra Chapa verify call; payment paid; order confirmed; confirmed history count still 1.",
-      "durationMs": 19
+      "durationMs": 31
     },
     {
       "id": "CH-12",
@@ -211,8 +211,8 @@
       "steps": "Set mock state failed; POST verify; then initiate a new Chapa payment for order B.",
       "expected": "outcome=failed; payment failed with message; order pending; new initialization → 201 with a new reference; old failed payment is kept.",
       "status": "PASS",
-      "actual": "outcome=failed; payment failed; order pending; retry → 201 with new reference LS0934f9a2b5299bb5 (old reference LS616506eb005923f9 kept as failed).",
-      "durationMs": 50
+      "actual": "outcome=failed; payment failed; order pending; retry → 201 with new reference LSd9f172586ceef08f (old reference LS98b0df041224d935 kept as failed).",
+      "durationMs": 159
     },
     {
       "id": "CH-13",
@@ -224,7 +224,7 @@
       "expected": "outcome=cancelled; payment failed with \"cancelled\" message; order pending; a new attempt is allowed afterwards.",
       "status": "PASS",
       "actual": "outcome=cancelled; payment failed with \"Chapa reports the payment was cancelled. You can try again.\"; order pending.",
-      "durationMs": 28
+      "durationMs": 50
     },
     {
       "id": "CH-14",
@@ -236,7 +236,7 @@
       "expected": "outcome=reconciliation_required; payment not paid (under_review); order pending; open reconciliation issue verification_amount_mismatch.",
       "status": "PASS",
       "actual": "Amount 24999 vs expected 25000 → outcome=reconciliation_required (verification_amount_mismatch); payment under_review; order not confirmed; open issue recorded.",
-      "durationMs": 125
+      "durationMs": 243
     },
     {
       "id": "CH-15",
@@ -248,7 +248,7 @@
       "expected": "outcome=reconciliation_required; payment not paid; order pending; open issue verification_currency_mismatch.",
       "status": "PASS",
       "actual": "Currency USD vs ETB → outcome=reconciliation_required (verification_currency_mismatch); payment not paid; order pending; issue recorded.",
-      "durationMs": 142
+      "durationMs": 341
     },
     {
       "id": "CH-16",
@@ -260,7 +260,19 @@
       "expected": "outcome=reconciliation_required; payment not paid; order pending; open issue verification_reference_mismatch.",
       "status": "PASS",
       "actual": "Reference OTHERREF vs expected merchant reference → outcome=reconciliation_required (verification_reference_mismatch); payment not paid; order pending; issue recorded.",
-      "durationMs": 173
+      "durationMs": 148
+    },
+    {
+      "id": "CH-35",
+      "component": "Backend API — Chapa integration",
+      "feature": "Chapa verification integrity",
+      "title": "A verified total equal to the order amount plus Chapa service fee confirms the payment",
+      "preconditions": "New pending order J exists. Real Chapa v2 verify reports amount = order total + service_fee when the customer pays the fee.",
+      "steps": "Init J (order total 25000 cents); set mock success with service_fee 5200 and amount 30200 (25000 + 5200); POST verify.",
+      "expected": "outcome=paid; payment paid with provider_service_fee_cents=5200; order J confirmed; no reconciliation issue.",
+      "status": "PASS",
+      "actual": "Verified total 30200 = 25000 order + 5200 service fee → outcome=paid; payment paid (fee 5200 stored); order confirmed; no issue.",
+      "durationMs": 149
     },
     {
       "id": "CH-17",
@@ -272,7 +284,7 @@
       "expected": "401 \"Invalid webhook signature.\" for each; payment stays pending; order pending; no webhook event stored.",
       "status": "PASS",
       "actual": "Wrong secret → 401; missing header → 401; tampered body → 401; Chapa verify not called; payment still pending; no webhook event rows stored.",
-      "durationMs": 37
+      "durationMs": 39
     },
     {
       "id": "CH-18",
@@ -284,7 +296,7 @@
       "expected": "200 received=true, duplicate=false, outcome=paid; webhook event row processed with outcome paid; payment paid; order C confirmed; stock unchanged.",
       "status": "PASS",
       "actual": "200 received=true duplicate=false outcome=paid; event processed as paid; payment paid; order confirmed; stock unchanged.",
-      "durationMs": 44
+      "durationMs": 87
     },
     {
       "id": "CH-19",
@@ -296,7 +308,7 @@
       "expected": "200 duplicate=true; no new Chapa verify call; payment paid; order confirmed; one confirmed history entry.",
       "status": "PASS",
       "actual": "200 duplicate=true; no extra Chapa verify; payment paid; one confirmed history entry.",
-      "durationMs": 14
+      "durationMs": 12
     },
     {
       "id": "CH-20",
@@ -308,7 +320,7 @@
       "expected": "200 outcome=pending; payment pending; order E pending; webhook event processed as pending.",
       "status": "PASS",
       "actual": "Webhook success but Chapa verify pending → 200 outcome=pending; payment pending; order pending.",
-      "durationMs": 106
+      "durationMs": 204
     },
     {
       "id": "CH-21",
@@ -320,7 +332,7 @@
       "expected": "200 outcome=failed; payment failed; order E pending.",
       "status": "PASS",
       "actual": "Webhook success but Chapa verify failed → 200 outcome=failed; payment failed; order pending (not confirmed).",
-      "durationMs": 26
+      "durationMs": 28
     },
     {
       "id": "CH-22",
@@ -332,7 +344,7 @@
       "expected": "First failure event: verification shows success → order confirmed and payment paid (outcome=paid); second late failure event → already_processed; payment stays paid, order stays confirmed.",
       "status": "PASS",
       "actual": "payment.failed webhook with Chapa verify=success → outcome=paid (order confirmed); later failure webhook → outcome=already_processed; payment paid and order confirmed remain.",
-      "durationMs": 80
+      "durationMs": 83
     },
     {
       "id": "CH-23",
@@ -344,7 +356,7 @@
       "expected": "400 \"Webhook environment does not match the configured test mode.\"; payment pending; order pending; Chapa verify not called.",
       "status": "PASS",
       "actual": "mode=live signed webhook → 400 environment mismatch; no Chapa verify; payment pending; order pending.",
-      "durationMs": 86
+      "durationMs": 96
     },
     {
       "id": "CH-24",
@@ -356,7 +368,7 @@
       "expected": "400 for each (\"Webhook amount/currency does not match the payment.\"); payment pending; order pending.",
       "status": "PASS",
       "actual": "amount \"1\" → 400 amount mismatch; currency \"USD\" → 400 currency mismatch; payment and order stay pending.",
-      "durationMs": 30
+      "durationMs": 26
     },
     {
       "id": "CH-25",
@@ -380,7 +392,7 @@
       "expected": "200 outcome=ignored; payment and order unchanged.",
       "status": "PASS",
       "actual": "200 outcome=ignored for payout webhook; payment stays pending.",
-      "durationMs": 11
+      "durationMs": 14
     },
     {
       "id": "CH-27",
@@ -391,8 +403,8 @@
       "steps": "Cancel paid payC via POST /api/payments/:id/cancel; cancel pending payF via the same endpoint; then initiate a new Chapa payment for order F.",
       "expected": "Paid payment cannot be cancelled (409); pending attempt becomes failed with cancellation message; new init for order F → 201 with a new reference.",
       "status": "PASS",
-      "actual": "Paid payment cancel → 409; pending payF cancel → failed (cancelled_by_customer); second cancel → 409; new init → 201 new reference LSf784e4621bae5aa6.",
-      "durationMs": 216
+      "actual": "Paid payment cancel → 409; pending payF cancel → failed (cancelled_by_customer); second cancel → 409; new init → 201 new reference LS3e30d812cea44231.",
+      "durationMs": 475
     },
     {
       "id": "CH-28",
@@ -404,7 +416,7 @@
       "expected": "404 for other customer on verify/cancel; 401 for customer token on admin verify; payment remains pending.",
       "status": "PASS",
       "actual": "Other customer verify/cancel → 404; customer token on admin verify → 401; payment still pending.",
-      "durationMs": 20
+      "durationMs": 57
     },
     {
       "id": "CH-29",
@@ -416,7 +428,7 @@
       "expected": "409 for approve (\"Only bank transfer payments can be manually approved.\") and for reject; payment stays pending; order stays pending.",
       "status": "PASS",
       "actual": "Admin approve → 409; admin reject → 409; Chapa payment and order stay pending; no manual paid marking possible.",
-      "durationMs": 27
+      "durationMs": 29
     },
     {
       "id": "CH-30",
@@ -428,7 +440,7 @@
       "expected": "502 \"Could not verify the payment with Chapa. Please try again.\"; payment stays pending; order stays pending; no reconciliation issue.",
       "status": "PASS",
       "actual": "502 verification unavailable; payment pending; order pending; no reconciliation issue; no state change.",
-      "durationMs": 17
+      "durationMs": 18
     },
     {
       "id": "CH-31",
@@ -439,8 +451,8 @@
       "steps": "Init order J (payJ) as other customer; admin GET /api/admin/payments/:payJ; POST /api/admin/payments/:payJ/verify-chapa; check audit log and filtered admin list.",
       "expected": "Detail shows provider=chapa, providerReference, amount 250 ETB, status pending, providerMode test, no secret; verify → outcome=paid, payment paid with gatewayTransactionId and providerPaymentMethod telebirr, order confirmed, admin audit payment.chapa_verify; list filter provider=chapa includes the payment.",
       "status": "PASS",
-      "actual": "Admin detail: provider=chapa, providerReference=CHREF00012, amount=250 ETB, status pending → verify-chapa → paid, order confirmed, providerPaymentMethod=telebirr, audit payment.chapa_verify recorded; list filter provider=chapa includes it; no secret exposed.",
-      "durationMs": 166
+      "actual": "Admin detail: provider=chapa, providerReference=CHREF00013, amount=250 ETB, status pending → verify-chapa → paid, order confirmed, providerPaymentMethod=telebirr, audit payment.chapa_verify recorded; list filter provider=chapa includes it; no secret exposed.",
+      "durationMs": 133
     },
     {
       "id": "CH-32",
@@ -451,8 +463,8 @@
       "steps": "Init order K; set mock failed; verify (payment failed); cancel order K as customer; cancel again; try cancelling paid order A.",
       "expected": "Cancel order K → 200 cancelled, stock +1 once; second cancel → 409; cancel paid order A → 409 \"Order cannot be cancelled in its current status.\"; stock unchanged by paid cancel attempt.",
       "status": "PASS",
-      "actual": "Failed-attempt order cancelled → stock 10 → 11; second cancel → 409; paid order A cancel → 409; stock unchanged.",
-      "durationMs": 172
+      "actual": "Failed-attempt order cancelled → stock 9 → 10; second cancel → 409; paid order A cancel → 409; stock unchanged.",
+      "durationMs": 158
     },
     {
       "id": "CH-33",
@@ -464,7 +476,7 @@
       "expected": "Bank transfer created (submitted, provider null), receipt uploaded → under_review; admin approve → payment paid, order confirmed, stock unchanged.",
       "status": "PASS",
       "actual": "Bank transfer → submitted; receipt upload → under_review; admin approve → paid, order confirmed (outcome=paid); stock unchanged.",
-      "durationMs": 139
+      "durationMs": 111
     },
     {
       "id": "CH-34",
@@ -476,7 +488,7 @@
       "expected": "Simulated payment provider=simulated, paid after completion, order confirmed; admin verify-chapa → 409; admin approve → 409; payment stays simulated.",
       "status": "PASS",
       "actual": "Simulated initiate → provider=simulated; complete success → paid, order confirmed; admin verify-chapa → 409; admin approve → 409; provider stays simulated.",
-      "durationMs": 121
+      "durationMs": 110
     }
   ]
 }

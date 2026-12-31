@@ -6,12 +6,24 @@ plugins {
 }
 
 // Base URL for the Luma Skin Care backend.
-// Default: Android emulator -> host machine (10.0.2.2).
-// Physical device: ./gradlew :app:assembleDebug -PapiBaseUrl=http://<host-lan-ip>:5000/
+// Debug default: Android emulator -> host machine (10.0.2.2).
+// Physical device debug: ./gradlew :app:assembleDebug -PapiBaseUrl=http://<host-lan-ip>:5000/
+// Release (HTTPS only, Render): ./gradlew :app:assembleRelease -PapiBaseUrl=https://<render-service>.onrender.com/
+// The release default is the Render Blueprint service name. Change it with
+// -PapiBaseUrl after the first Render deploy if the service URL is different.
 val apiBaseUrl: String = (project.findProperty("apiBaseUrl") as String?)
     ?.trim()
     ?.takeIf { it.isNotEmpty() }
     ?: "http://10.0.2.2:5000/"
+
+val releaseApiBaseUrl: String = (project.findProperty("apiBaseUrl") as String?)
+    ?.trim()
+    ?.takeIf { it.isNotEmpty() }
+    ?: "https://luma-skin-care-api.onrender.com/"
+
+if (!releaseApiBaseUrl.startsWith("https://")) {
+    throw GradleException("Release builds need an HTTPS backend URL. Pass -PapiBaseUrl=https://<render-service>.onrender.com/")
+}
 
 android {
     namespace = "com.localskincare"
@@ -24,6 +36,7 @@ android {
         versionCode = 1
         versionName = "1.0"
 
+        manifestPlaceholders["usesCleartextTraffic"] = "true"
         buildConfigField("String", "API_BASE_URL", "\"${apiBaseUrl.replace("\"", "\\\"")}\"")
     }
 
@@ -35,6 +48,14 @@ android {
     buildTypes {
         getByName("debug") {
             isMinifyEnabled = false
+        }
+        getByName("release") {
+            isMinifyEnabled = false
+            manifestPlaceholders["usesCleartextTraffic"] = "false"
+            buildConfigField("String", "API_BASE_URL", "\"${releaseApiBaseUrl.replace("\"", "\\\"")}\"")
+            // Academic demo: sign the release APK with the debug key so it can
+            // be installed on a device. Replace with a real keystore for a store.
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
 

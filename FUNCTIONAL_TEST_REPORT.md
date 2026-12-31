@@ -263,3 +263,31 @@ and the re-verification.
 `sandbox_04_cancel_retry.mjs`, `sandbox_05_admin_ui.mjs`,
 `sandbox_06_bank_simulated.mjs`, `sandbox_inspect_checkout.mjs`,
 `sandbox_inspect_receipt.mjs`.
+
+---
+
+## 9. Deployment-readiness verification (30 December 2026)
+
+**Environment:** Windows, Node v22.20.0, local PostgreSQL 18 + local `backend/.env` (local split DB settings, local disk storage), real Supabase project `luma-skin-care` (`ssweqpzvtgvxvnljegan`) for Storage checks, Chapa API v2 test mode, Android emulator `Pixel_8` (API 36, `emulator-5554`). No Render service exists yet.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Local backend starts and `/api/health` returns 200 `database: connected` | PASS | `test-evidence/prod-mode-start.log`, curl check |
+| Local migrations: all 12 applied; new `013_enable_rls.sql` applied once and re-run skipped | PASS | `npm run db:migrate`, local DB |
+| RLS enabled on 19 application tables (no public policies) | PASS (local) | migration 013; not yet applied to Supabase because the database password is not available |
+| Admin dashboard served by Express at `/admin/` (200, CSS 200, `/admin` → 301 `/admin/`) | PASS (local) | curl checks |
+| Admin login (`owner@luma.demo`) returns 200; admin summary without token returns 401 | PASS (local) | curl checks |
+| Production-mode startup with `STORAGE_PROVIDER=supabase` and Supabase credentials | PASS (local DB) | health 200, `/admin/` 200 |
+| Supabase buckets exist: `product-images` public 5 MB (jpeg/png/webp); `payment-receipts` private 10 MB (jpeg/png/webp/pdf) | PASS | Storage API bucket list |
+| Supabase Storage upload → read → delete round trip for both buckets | PASS after BUG-03 fix | BUG_REPORT.md BUG-03 |
+| `backend` test suites: functional 96/96, Chapa 40/40, `db:test` OK | PASS | `test-evidence/api-functional-results.json`, `test-evidence/chapa-results.json` |
+| Chapa test mode configured: `/api/payments/chapa/methods` returns 200 with methods (`test`, `awashbirr`, …) | PASS | curl with demo customer token |
+| Android debug APK builds | PASS | `app/build/outputs/apk/debug/app-debug.apk`, `test-evidence/android-final-builds.log` |
+| Android app launches on emulator, shows Home with hero, categories and Featured products from local backend | PASS | `screenshots/functional-testing/android/final-smoke-home.png` |
+| Android release APK (`assembleRelease`, HTTPS Render URL, cleartext disabled, legacy vector icon for API 24–25) | NOT VERIFIED YET | see Android release build log; no Render URL to test against |
+| Render deployment (`/api/health`, `/admin/`, Supabase DB migrations, seeded products, storage upload, admin login on Render) | BLOCKED | No Render account login/API key in this environment, and no Supabase database password/`DATABASE_URL` in the project. See `DEPLOYMENT.md` for the exact steps and values needed. |
+| Android release APK connected to Render | BLOCKED | Depends on the Render deployment |
+
+**Real Chapa sandbox:** the earlier sandbox run (section 8) verified hosted checkout, verify, cancel/retry and admin UI against Chapa test mode. In this run only the methods endpoint was checked against the real Chapa test API.
+
+**Scripts/tools added or fixed for this stage:** `backend/src/services/supabaseStorage.js`, `013_enable_rls.sql`, `render.yaml`, `DEPLOYMENT.md`.

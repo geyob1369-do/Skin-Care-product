@@ -1,0 +1,50 @@
+# Render Blueprint for the Luma Skin Care academic demo.
+# One Node service serves the Express API and the admin website at /admin/.
+services:
+  - type: web
+    name: luma-skin-care-api
+    runtime: node
+    plan: free
+    region: frankfurt
+    buildCommand: cd backend && npm ci && npm run db:migrate && npm run db:seed && npm run demo:seed
+    startCommand: cd backend && npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        sync: false
+      - key: DB_SSL
+        value: "true"
+      - key: JWT_SECRET
+        generateValue: true
+      - key: ADMIN_JWT_SECRET
+        generateValue: true
+      - key: STORAGE_PROVIDER
+        value: supabase
+      - key: SUPABASE_URL
+        value: https://ssweqpzvtgvxvnljegan.supabase.co
+      - key: SUPABASE_SECRET_KEY
+        sync: false
+      - key: CHAPA_SECRET_KEY
+        sync: false
+      - key: CHAPA_WEBHOOK_SECRET
+        sync: false
+      - key: CHAPA_BASE_URL
+        value: https://api.chapa.global
+      - key: CHAPA_CALLBACK_URL
+        sync: false
+      - key: CHAPA_RETURN_URL
+        sync: false
+      - key: DELIVERY_FEE
+        value: "100"
+      - key: ADMIN_JWT_EXPIRES_IN
+        value: 12h
+      - key: DEMO_ADMIN_EMAIL
+        value: owner@luma.demo
+      - key: DEMO_ADMIN_PASSWORD
+        generateValue: true
+      - key: DEMO_CUSTOMER_EMAIL
+        value: customer@luma.demo
+      - key: DEMO_CUSTOMER_PASSWORD
+        generateValue: true

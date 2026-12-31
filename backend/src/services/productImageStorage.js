@@ -2,12 +2,12 @@ import crypto from 'node:crypto';
 import { mkdir, readFile, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { config } from '../config/env.js';
+import { readSupabaseObject, removeSupabaseObject, uploadSupabaseObject } from './supabaseStorage.js';
 import { detectImageType } from './receiptStorage.js';
 
-// Product images are public catalog assets (unlike private payment receipts).
-// They are stored with random file names in a dedicated folder and served
-// read-only through GET /api/product-images/:filename.
-
+// Product images are public catalog assets. Local development uses disk;
+// Render uses the persistent Supabase product-images bucket.
 const backendRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const STORAGE_DIR = path.resolve(
   (process.env.PRODUCT_IMAGE_STORAGE_DIR ?? '').trim() ||
@@ -36,12 +36,24 @@ function resolveStoredPath(key) {
 
 export async function storeProductImage({ buffer, imageType }) {
   const storageKey = `${crypto.randomUUID()}.${imageType.extension}`;
-  await mkdir(STORAGE_DIR, { recursive: true });
-  await writeFile(path.join(STORAGE_DIR, storageKey), buffer, { flag: 'wx', mode: 0o644 });
+  if (config.storage.provider === 'supabase') {
+    await uploadSupabaseObject(config.storage.productImagesBucket, storageKey, buffer, imageType.mimeType);
+  } else {
+    await mkdir(STORAGE_DIR, { recursive: true });
+    await writeFile(path.join(STORAGE_DIR, storageKey), buffer, { flag: 'wx', mode: 0o644 });
+  }
   return { storageKey, mimeType: imageType.mimeType, sizeBytes: buffer.length };
 }
 
 export async function readProductImage(storageKey) {
+  if (!PRODUCT_IMAGE_KEY_PATTERN.test(String(storageKey ?? ''))) return null;
+  if (config.storage.provider === 'supabase') {
+    const buffer = await readSupabaseObject(config.storage.productImagesBucket, storageKey);
+    if (!buffer) return null;
+    const extension = path.extname(storageKey).slice(1).toLowerCase();
+    return { buffer, mimeType: MIME_BY_EXTENSION[extension] || 'application/octet-stream' };
+  }
+
   const fullPath = resolveStoredPath(storageKey);
   if (!fullPath) return null;
   try {
@@ -55,6 +67,16 @@ export async function readProductImage(storageKey) {
 }
 
 export async function removeProductImageByKey(storageKey) {
+  if (!PRODUCT_IMAGE_KEY_PATTERN.test(String(storageKey ?? ''))) return;
+  if (config.storage.provider === 'supabase') {
+    try {
+      await removeSupabaseObject(config.storage.productImagesBucket, storageKey);
+    } catch (err) {
+      console.error('Could not remove product image object:', err?.message || 'unknown error');
+    }
+    return;
+  }
+
   const fullPath = resolveStoredPath(storageKey);
   if (!fullPath) return;
   try {

@@ -103,14 +103,37 @@ function resolveAdminJwtSecret() {
 const chapaSecretKey = parseChapaSecretKey(process.env.CHAPA_SECRET_KEY);
 const explicitGateway = (process.env.PAYMENT_GATEWAY ?? '').trim().toLowerCase();
 
+const storageProvider = (process.env.STORAGE_PROVIDER ?? 'local').trim().toLowerCase();
+const supabaseUrl = parseOptionalText(
+  process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL
+)?.replace(/\/+$/, '') ?? null;
+const supabaseSecretKey = parseOptionalText(process.env.SUPABASE_SECRET_KEY);
+if (!['local', 'supabase'].includes(storageProvider)) {
+  throw new Error('STORAGE_PROVIDER must be either local or supabase.');
+}
+if (storageProvider === 'supabase' && (!supabaseUrl?.startsWith('https://') || !supabaseSecretKey)) {
+  throw new Error('SUPABASE_URL and SUPABASE_SECRET_KEY are required when STORAGE_PROVIDER=supabase.');
+}
+
 export const config = Object.freeze({
   port: parsePort(process.env.PORT, 5000, 'PORT'),
   db: Object.freeze({
+    // Render + Supabase use DATABASE_URL (Session Pooler). Local development
+    // keeps using the split DB_* settings when DATABASE_URL is empty.
+    connectionString: parseOptionalText(process.env.DATABASE_URL),
+    ssl: (process.env.DB_SSL ?? '').trim().toLowerCase() === 'true',
     host: process.env.DB_HOST ?? 'localhost',
     port: parsePort(process.env.DB_PORT, 5432, 'DB_PORT'),
     name: process.env.DB_NAME ?? 'local_skincare',
     user: process.env.DB_USER ?? 'postgres',
     password: process.env.DB_PASSWORD ?? '',
+  }),
+  storage: Object.freeze({
+    provider: storageProvider,
+    supabaseUrl,
+    supabaseSecretKey,
+    productImagesBucket: 'product-images',
+    paymentReceiptsBucket: 'payment-receipts',
   }),
   jwt: Object.freeze({
     secret: parseJwtSecret(process.env.JWT_SECRET),
