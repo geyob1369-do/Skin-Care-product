@@ -14,6 +14,9 @@ export function createApp() {
   const app = express();
 
   app.disable('x-powered-by');
+  // Render terminates HTTPS at its proxy and forwards the original scheme.
+  // Trust the single platform proxy so uploaded image URLs use HTTPS.
+  app.set('trust proxy', 1);
   // Capture the exact raw body for provider webhooks so signatures can be
   // checked against unmodified bytes before any event data is trusted.
   app.use(
